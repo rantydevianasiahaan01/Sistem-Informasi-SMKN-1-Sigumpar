@@ -31,6 +31,7 @@ export const bkApi = {
   ubahPengembalian: (id, data) => axiosInstance.put(`${dasar}/pengembalian/${id}`, data),
   putuskanPengembalian: (id, data) => axiosInstance.post(`${dasar}/pengembalian/${id}/keputusan`, data),
   selesaikanPengembalian: (id) => axiosInstance.post(`${dasar}/pengembalian/${id}/selesai`),
+  riwayatPengembalian: (id) => axiosInstance.get(`${dasar}/pengembalian/${id}/riwayat`),
 
   // Lampiran (PDF/JPG/PNG, maks 5 MB)
   daftarLampiran: (params) => axiosInstance.get(`${dasar}/lampiran`, { params }),

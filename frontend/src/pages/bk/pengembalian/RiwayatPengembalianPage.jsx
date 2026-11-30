@@ -6,6 +6,7 @@ import { KepalaHalaman } from "../Komponen";
 import { kelasTombolUtama } from "../gaya";
 import DaftarPengembalian from "./DaftarPengembalian";
 import DetailPengembalian from "./DetailPengembalian";
+import RiwayatAktivitas from "./RiwayatAktivitas";
 
 /** Riwayat Pengembalian Siswa ke Orang Tua untuk guru BK (Figma Frame 2–3). */
 export default function RiwayatPengembalianPage() {
@@ -13,6 +14,7 @@ export default function RiwayatPengembalianPage() {
   const [versi, setVersi] = useState(0);
   const [detailId, setDetailId] = useState(null);
   const [suratId, setSuratId] = useState(null);
+  const [riwayatId, setRiwayatId] = useState(null);
 
   const ubah = (id) => navigate(`/bk/pengembalian?id=${id}`);
 
@@ -30,7 +32,7 @@ export default function RiwayatPengembalianPage() {
         }
       />
 
-      <DaftarPengembalian mode="bk" versi={versi} onLihat={setDetailId} onCetak={setSuratId} onUbah={ubah} />
+      <DaftarPengembalian mode="bk" versi={versi} onLihat={setDetailId} onCetak={setSuratId} onUbah={ubah} onRiwayat={setRiwayatId} />
 
       {detailId && (
         <DetailPengembalian
@@ -45,6 +47,7 @@ export default function RiwayatPengembalianPage() {
           }}
         />
       )}
+      {riwayatId && <RiwayatAktivitas id={riwayatId} onTutup={() => setRiwayatId(null)} />}
       {suratId && (
         <ModalSurat terbuka induk={{ pengembalian_id: suratId }} onTutup={() => setSuratId(null)} onTerbit={() => setVersi((v) => v + 1)} />
       )}

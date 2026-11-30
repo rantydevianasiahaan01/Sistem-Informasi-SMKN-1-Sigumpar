@@ -20,7 +20,8 @@ const UKURAN_HALAMAN = 6;
  */
 export default function RiwayatPemanggilanPage() {
   const navigate = useNavigate();
-  const bolehUbah = hasRole("bk") || hasRole("wali-kelas");
+  // K-13: pencatatan BK hanya oleh Guru BK
+  const bolehUbah = hasRole("bk");
 
   const [periode, setPeriode] = useState(periodeBulanIni);
   const [versi, setVersi] = useState(0);

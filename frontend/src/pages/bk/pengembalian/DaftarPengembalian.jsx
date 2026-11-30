@@ -27,7 +27,7 @@ const labelJenis = (v) => JENIS_PENGEMBALIAN.find((j) => j.value === v)?.pendek 
  * mode "bk": aksi lihat, cetak (bila disetujui/selesai), ubah (bila diajukan)
  * mode "kepsek": tombol Tinjau untuk yang diajukan, lihat untuk yang lain
  */
-export default function DaftarPengembalian({ mode, versi = 0, onLihat, onCetak, onUbah, onTinjau }) {
+export default function DaftarPengembalian({ mode, versi = 0, onLihat, onCetak, onUbah, onTinjau, onRiwayat }) {
   const kepsek = mode === "kepsek";
   const [hasil, setHasil] = useState(null);
   const [periode, setPeriode] = useState(periodeBulanIni);
@@ -205,7 +205,7 @@ export default function DaftarPengembalian({ mode, versi = 0, onLihat, onCetak, 
                                 <Printer className="w-4 h-4" />
                               </button>
                             )}
-                            <button type="button" className={kelasTombolIkon} onClick={() => onLihat(p.id)} title="Riwayat dan lampiran" aria-label="Riwayat dan lampiran">
+                            <button type="button" className={kelasTombolIkon} onClick={() => (onRiwayat || onLihat)(p.id)} title="Riwayat aktivitas" aria-label="Riwayat aktivitas">
                               <History className="w-4 h-4" />
                             </button>
                             {!kepsek && p.status === "diajukan" && (
