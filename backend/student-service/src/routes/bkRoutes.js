@@ -34,6 +34,7 @@ router.put("/pendampingan/:id", asyncHandler(bk.ubahPendampingan));
 router.get("/pengembalian", asyncHandler(bk.daftarPengembalian));
 router.post("/pengembalian", asyncHandler(bk.ajukanPengembalian));
 router.get("/pengembalian/:id", asyncHandler(bk.detailPengembalian));
+router.get("/pengembalian/:id/riwayat", asyncHandler(bk.riwayatPengembalian));
 router.put("/pengembalian/:id", asyncHandler(bk.ubahPengembalian));
 router.post("/pengembalian/:id/keputusan", asyncHandler(bk.putuskanPengembalian));
 router.post("/pengembalian/:id/selesai", asyncHandler(bk.selesaikanPengembalian));

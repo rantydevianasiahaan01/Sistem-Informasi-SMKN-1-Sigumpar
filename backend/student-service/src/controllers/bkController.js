@@ -173,9 +173,13 @@ const pastikanAksesSiswa = async (konteks, siswaId) => {
   if (rows.length === 0) throw createError(404, "Siswa tidak ditemukan");
 };
 
+// K-13: pencatatan BK hanya oleh Guru BK. Wali kelas dan pimpinan hanya melihat.
 const pastikanBolehMenulis = (konteks) => {
   if (konteks.peran === "pimpinan") {
     throw createError(403, "Kepala sekolah dan wakil hanya dapat melihat catatan ini");
+  }
+  if (konteks.peran !== "bk") {
+    throw createError(403, "Pencatatan BK hanya dapat dilakukan oleh Guru BK");
   }
 };
 
@@ -253,7 +257,7 @@ const JOIN_KELAS_AKTIF = (aliasSiswa) => `
  */
 exports.cariSiswa = async (req, res) => {
   const konteks = await ambilKonteks(req);
-  const { batas, offset } = parsePaging(req.query);
+  const { batas, offset, halaman } = parsePaging(req.query);
   const cari = parseTeks(req.query.cari, "cari", { maks: 100 });
 
   const params = [];
@@ -266,19 +270,29 @@ exports.cariSiswa = async (req, res) => {
     params.push(konteks.userId);
     syarat.push(`s.id IN (${SUBQUERY_SISWA_WALI(`$${params.length}`)})`);
   }
+  const where = syarat.join(" AND ");
+  const { rows: hitung } = await pool.query(
+    `SELECT COUNT(*)::INT AS total FROM siswa s WHERE ${where}`,
+    params,
+  );
   params.push(batas, offset);
 
   const { rows } = await pool.query(
     `SELECT s.id AS siswa_id, s.nisn, s.nama_lengkap, kls.nama_kelas
      FROM siswa s
      ${JOIN_KELAS_AKTIF("s")}
-     WHERE ${syarat.join(" AND ")}
+     WHERE ${where}
      ORDER BY kls.nama_kelas, s.nama_lengkap
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
 
-  res.json({ success: true, message: "Daftar siswa", data: rows });
+  res.json({
+    success: true,
+    message: "Daftar siswa",
+    data: rows,
+    paging: { halaman, batas, total: hitung[0].total },
+  });
 };
 
 /**
@@ -539,7 +553,6 @@ exports.buatPemanggilan = async (req, res) => {
  * - Perubahan status mengikuti ALUR_STATUS_PANGGILAN.
  * - "dijadwal_ulang" wajib disertai tanggal_panggilan baru.
  * - "selesai" wajib punya hasil_pertemuan; setelah selesai catatan terkunci.
- * - Wali kelas hanya boleh mengubah pemanggilan yang ia buat sendiri.
  */
 exports.ubahPemanggilan = async (req, res) => {
   const konteks = await ambilKonteks(req);
@@ -548,9 +561,6 @@ exports.ubahPemanggilan = async (req, res) => {
   const lama = await ambilPemanggilan(konteks, id);
   const body = req.body || {};
 
-  if (konteks.peran === "wali" && lama.dibuat_oleh !== konteks.userId) {
-    throw createError(403, "Wali kelas hanya dapat mengubah pemanggilan yang dibuatnya sendiri");
-  }
   if (lama.status === "selesai") {
     throw createError(409, "Pemanggilan yang sudah selesai tidak dapat diubah");
   }
@@ -938,6 +948,37 @@ exports.detailPengembalian = async (req, res) => {
   const konteks = await ambilKonteks(req);
   const id = parseIdPositif(req.params.id, "id pengembalian");
   res.json({ success: true, message: "Detail pengembalian", data: await ambilPengembalian(konteks, id) });
+};
+
+/**
+ * GET /api/student/bk/pengembalian/:id/riwayat
+ * Riwayat aktivitas satu pengajuan dari audit_log, urut waktu: diajukan,
+ * diubah, keputusan Kepala Sekolah, lampiran diunggah, surat diterbitkan,
+ * ditandai selesai. Hak akses sama dengan detail pengembalian.
+ */
+exports.riwayatPengembalian = async (req, res) => {
+  const konteks = await ambilKonteks(req);
+  const id = parseIdPositif(req.params.id, "id pengembalian");
+  await ambilPengembalian(konteks, id);
+
+  const { rows } = await pool.query(
+    `SELECT a.id, a.aksi, a.created_at AS waktu,
+            a.actor_user_id AS pelaku_id, COALESCE(u.nama_lengkap, a.actor_username) AS nama_pelaku,
+            a.detail->>'entitas' AS entitas,
+            a.detail->'data_lama' AS data_lama, a.detail->'data_baru' AS data_baru
+     FROM audit_log a
+     LEFT JOIN users u ON u.id = a.actor_user_id
+     WHERE a.detail->>'service' = $2
+       AND (
+         (a.detail->>'entitas' = 'pengembalian_siswa' AND a.detail->>'entitas_id' = $1::text)
+         OR (a.detail->>'entitas' IN ('lampiran_bk', 'arsip_surat_bk')
+             AND a.detail->'data_baru'->>'pengembalian_id' = $1::text)
+       )
+     ORDER BY a.created_at, a.id`,
+    [id, SERVICE],
+  );
+
+  res.json({ success: true, message: "Riwayat aktivitas pengembalian", data: rows });
 };
 
 /**
@@ -1398,10 +1439,11 @@ const susunDataSurat = async (konteks, sumber) => {
   if (konteks.peran === "pimpinan") {
     throw createError(403, "Kepala sekolah dan wakil hanya dapat melihat arsip surat");
   }
-  const { kolom, id } = await ambilIndukLampiran(konteks, sumber);
-  if (konteks.peran === "wali" && kolom !== "pemanggilan_id") {
-    throw createError(403, "Wali kelas hanya dapat membuat surat pemanggilan orang tua");
+  // K-13: pratinjau dan penerbitan surat hanya oleh Guru BK
+  if (konteks.peran !== "bk") {
+    throw createError(403, "Surat BK hanya dapat dibuat oleh Guru BK");
   }
+  const { kolom, id } = await ambilIndukLampiran(konteks, sumber);
 
   let catatan;
   if (kolom === "pemanggilan_id") catatan = await ambilPemanggilan(konteks, id);
