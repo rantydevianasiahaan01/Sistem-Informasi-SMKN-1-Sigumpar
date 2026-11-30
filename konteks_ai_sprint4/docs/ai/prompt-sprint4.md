@@ -107,7 +107,7 @@ Baca: AGENTS.md bagian 5–7, docs/keputusan.md K-01..K-04, docs/api/, migration
 backend/student-service/, serta pola route/controller yang ada di backend/student-service/src.
 
 Ketentuan:
-- Periksa role dari header X-User-Role (guru-mapel untuk ubah data; role lain sesuai spesifikasi).
+- Periksa role dari token lewat `extractIdentity` (`req.user.realm_access.roles`; guru-mapel untuk ubah data; role lain sesuai spesifikasi).
 - Query berparameter; respons { success, message, data }; komponen kosong = null.
 - Nilai akhir dihitung dengan rumus K-02 (bobot hanya dari komponen yang ada nilainya;
   perilaku dihitung hanya bila konversi A–E lengkap).
