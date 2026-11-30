@@ -42,6 +42,10 @@ import {
   ChevronRight,
   Menu,
   X,
+  LifeBuoy,
+  Phone,
+  Heart,
+  UserX,
 } from "lucide-react";
 
 // --- Dashboard ---
@@ -67,6 +71,16 @@ import AbsensiGuruPage from "./pages/guru-mapel/AbsensiGuruPage";
 import AbsensiSiswa from "./pages/guru-mapel/absensi-siswa/AbsensiSiswa";
 import PerangkatPage from "./pages/guru-mapel/perangkat/PerangkatPage";
 import InputNilaiPage from "./pages/guru-mapel/InputNilaiPage";
+
+// --- BK (Sprint 4) ---
+import PemanggilanPage from "./pages/bk/pemanggilan/PemanggilanPage";
+import RiwayatPemanggilanPage from "./pages/bk/pemanggilan/RiwayatPemanggilanPage";
+import PendampinganPage from "./pages/bk/pendampingan/PendampinganPage";
+import RiwayatPendampinganPage from "./pages/bk/pendampingan/RiwayatPendampinganPage";
+import PengembalianPage from "./pages/bk/pengembalian/PengembalianPage";
+import RiwayatPengembalianPage from "./pages/bk/pengembalian/RiwayatPengembalianPage";
+import PersetujuanPengembalianPage from "./pages/kepala-sekolah/persetujuan-pengembalian/PersetujuanPengembalianPage";
+import TinjauPengembalianPage from "./pages/kepala-sekolah/persetujuan-pengembalian/TinjauPengembalianPage";
 
 // --- Wali Kelas ---
 import PresensiKelasPage from "./pages/wali-kelas/PresensiKelasPage";
@@ -271,6 +285,10 @@ const App = () => {
                 <NavLink to="/kepsek/ukk" className={subNavClass}>
                   <Award size={13} />
                   <span>UKK</span>
+                </NavLink>
+                <NavLink to="/kepsek/persetujuan-pengembalian" className={subNavClass}>
+                  <UserX size={13} />
+                  <span>Persetujuan Pengembalian</span>
                 </NavLink>
                 <NavLink to="/kepsek/rekap-nilai-final" className={subNavClass}>
                   <GraduationCap size={13} />
@@ -489,6 +507,28 @@ const App = () => {
                 </NavSubDropdown>
               </NavDropdown>
             )}
+
+            {hasRole("bk") && (
+              <NavDropdown
+                title="BK"
+                icon={<LifeBuoy size={15} />}
+                isOpen={openMenus["bk"]}
+                onClick={() => toggleMenu("bk")}
+              >
+                <NavLink to="/bk/pemanggilan" end className={subNavClass}>
+                  <Phone size={13} />
+                  <span>Pemanggilan Orang Tua</span>
+                </NavLink>
+                <NavLink to="/bk/pendampingan" end className={subNavClass}>
+                  <Heart size={13} />
+                  <span>Pendampingan &amp; Pembinaan Ortu</span>
+                </NavLink>
+                <NavLink to="/bk/pengembalian" end className={subNavClass}>
+                  <UserX size={13} />
+                  <span>Pengembalian Siswa ke Ortu</span>
+                </NavLink>
+              </NavDropdown>
+            )}
           </nav>
 
           {/* User Footer */}
@@ -653,6 +693,16 @@ const App = () => {
               path="/kepsek/rekap-nilai-final"
               element={<RekapNilaiFinalPage />}
             />
+
+            {/* BK */}
+            <Route path="/bk/pemanggilan" element={<PemanggilanPage />} />
+            <Route path="/bk/pemanggilan/riwayat" element={<RiwayatPemanggilanPage />} />
+            <Route path="/bk/pendampingan" element={<PendampinganPage />} />
+            <Route path="/bk/pendampingan/riwayat" element={<RiwayatPendampinganPage />} />
+            <Route path="/bk/pengembalian" element={<PengembalianPage />} />
+            <Route path="/bk/pengembalian/riwayat" element={<RiwayatPengembalianPage />} />
+            <Route path="/kepsek/persetujuan-pengembalian" element={<PersetujuanPengembalianPage />} />
+            <Route path="/kepsek/persetujuan-pengembalian/:id" element={<TinjauPengembalianPage />} />
 
             {/* Waka Sekolah */}
             <Route path="/waka/kurikulum" element={<KurikulumPage />} />
