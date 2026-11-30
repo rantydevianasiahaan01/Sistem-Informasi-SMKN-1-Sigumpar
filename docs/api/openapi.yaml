@@ -38,7 +38,7 @@ tags:
   - name: BK - Pendampingan & Pembinaan
     description: PB-02 (Figma "fitur BK - Pendampingan & Pembinaan Orang Tua")
   - name: BK - Pengembalian Siswa
-    description: PB-03 (Figma "fitur BK - Pengembalian mahasiswa")
+    description: PB-03 (Figma "fitur BK - Pengembalian mahasiswa"). Wajib disetujui Kepala Sekolah di sistem (K-14).
   - name: BK - Lampiran
     description: Bukti kegiatan BK, maks 5 MB (K-12)
   - name: BK - Surat
@@ -441,8 +441,9 @@ paths:
 
   # =====================================================================
   # BK (student-service). Tidak ada DELETE untuk data BK (K-12).
-  # Wali kelas hanya melihat siswa kelas perwaliannya pada tahun ajaran aktif;
-  # data siswa di luar itu dijawab 404.
+  # Pencatatan BK hanya oleh Guru BK; pemanggilan oleh wali kelas tidak dicatat
+  # di sistem (K-13). Wali kelas hanya MELIHAT siswa kelas perwaliannya pada
+  # tahun ajaran aktif; data siswa di luar itu dijawab 404.
   # =====================================================================
   /api/student/bk/siswa:
     get:
@@ -460,7 +461,7 @@ paths:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/Sukses'
+                  - $ref: '#/components/schemas/SuksesBerhalaman'
                   - type: object
                     properties:
                       data:
@@ -509,8 +510,9 @@ paths:
         Dipakai bagian "Orang Tua / Wali" di form BK (Figma). Bila siswa sudah
         punya orang tua dengan `hubungan` dan `nama` yang sama, nomor HP-nya
         diperbarui (200). Kalau belum ada, dibuat baru (201). `id` hasilnya
-        dikirim sebagai `orang_tua_id` saat membuat catatan BK. Dicatat ke audit log.
-      x-roles: [bk, wali-kelas]
+        dikirim sebagai `orang_tua_id` saat membuat catatan BK. Hanya Guru BK (K-13).
+        Dicatat ke audit log.
+      x-roles: [bk]
       requestBody:
         required: true
         content:
@@ -580,8 +582,8 @@ paths:
     post:
       tags: [BK - Pemanggilan Orang Tua]
       summary: (baru) Buat pemanggilan orang tua
-      description: Status awal selalu `dijadwalkan`. Wali kelas hanya untuk siswa kelasnya. Dicatat ke audit log.
-      x-roles: [bk, wali-kelas]
+      description: Status awal selalu `dijadwalkan`. Hanya Guru BK; pemanggilan oleh wali kelas tidak dicatat di sistem (K-13). Dicatat ke audit log.
+      x-roles: [bk]
       requestBody:
         required: true
         content:
@@ -643,8 +645,7 @@ paths:
         `tidak_hadir` -> `dijadwal_ulang` | `selesai`; `hadir` -> `selesai`.
         `dijadwal_ulang` wajib disertai `tanggal_panggilan` baru. `selesai` wajib punya
         `hasil_pertemuan`; setelah selesai catatan terkunci (409).
-        Wali kelas hanya boleh mengubah pemanggilan yang dibuatnya sendiri.
-      x-roles: [bk, wali-kelas]
+      x-roles: [bk]
       requestBody:
         required: true
         content:
@@ -807,7 +808,9 @@ paths:
       tags: [BK - Pengembalian Siswa]
       summary: (baru) Ajukan pengembalian siswa
       description: |
-        Hanya guru BK. `sementara` wajib `tanggal_mulai` dan `tanggal_sampai`;
+        Hanya guru BK. Pengajuan berstatus `diajukan` dan **wajib diputuskan
+        Kepala Sekolah lewat sistem** sebelum berlaku (K-14).
+        `sementara` wajib `tanggal_mulai` dan `tanggal_sampai`;
         `permanen` tidak memakai `tanggal_sampai`. Siswa yang masih punya pengajuan
         `diajukan`/`disetujui` tidak bisa diajukan lagi (409).
         `tanggal_pengajuan` default hari ini.
@@ -887,6 +890,52 @@ paths:
         '404': { $ref: '#/components/responses/TidakDitemukan' }
         '409': { $ref: '#/components/responses/Terkunci' }
 
+  /api/student/bk/pengembalian/{id}/riwayat:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [BK - Pengembalian]
+      summary: (baru) Riwayat aktivitas satu pengajuan pengembalian
+      description: |
+        Linimasa dari audit_log, urut waktu: `ajukan_pengembalian`, `ubah_pengembalian`,
+        `pengembalian_disetujui` / `pengembalian_ditolak`, `unggah_lampiran_bk`,
+        `terbitkan_surat_bk`, `pengembalian_selesai`. Dipakai ikon Riwayat di
+        Riwayat Pengembalian (Figma "Guru BK · Riwayat · Riwayat Aktivitas").
+        Hak akses sama dengan detail pengembalian.
+      x-roles: [bk, wali-kelas, kepala-sekolah, waka-sekolah]
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Sukses'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: integer }
+                            aksi: { type: string, example: pengembalian_disetujui }
+                            waktu: { type: string, format: date-time }
+                            pelaku_id: { type: string, format: uuid, nullable: true }
+                            nama_pelaku: { type: string }
+                            entitas: { type: string, enum: [pengembalian_siswa, lampiran_bk, arsip_surat_bk] }
+                            data_lama: { type: object, nullable: true }
+                            data_baru: { type: object, nullable: true }
+              example:
+                success: true
+                message: Riwayat aktivitas pengembalian
+                data:
+                  - { id: 101, aksi: ajukan_pengembalian, waktu: '2026-11-30T04:52:00.000Z', nama_pelaku: Lestari Hutapea, entitas: pengembalian_siswa, data_lama: null, data_baru: { jenis: sementara } }
+                  - { id: 107, aksi: pengembalian_disetujui, waktu: '2026-11-30T04:54:00.000Z', nama_pelaku: Mangatas Simanjuntak, entitas: pengembalian_siswa, data_lama: { status: diajukan }, data_baru: { status: disetujui, catatan_keputusan: Disetujui } }
+        '401': { $ref: '#/components/responses/BelumLogin' }
+        '403': { $ref: '#/components/responses/TidakBerhak' }
+        '404': { $ref: '#/components/responses/TidakDitemukan' }
+
   /api/student/bk/pengembalian/{id}/keputusan:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -894,7 +943,9 @@ paths:
       tags: [BK - Pengembalian Siswa]
       summary: (baru) Kepala sekolah menyetujui atau menolak
       description: |
-        Hanya `kepala-sekolah` (Waka tidak). Penolakan wajib `catatan_keputusan`.
+        Persetujuan Kepala Sekolah wajib untuk setiap pengembalian, sementara
+        maupun permanen (K-14). Hanya `kepala-sekolah` (Waka tidak). Penolakan
+        wajib `catatan_keputusan`. Keputusan dicatat ke audit log (siapa, kapan).
         Pengembalian **permanen** yang disetujui mengubah status siswa di rombel
         tahun ajaran aktif menjadi `dikembalikan`; yang sementara tidak.
       x-roles: [kepala-sekolah]
@@ -1054,10 +1105,11 @@ paths:
       description: |
         Isi tepat satu dari `pemanggilan_id`, `pendampingan_id`, `pengembalian_id`.
         Front end menyusun tampilan surat dari template dengan data ini.
-        Wali kelas hanya untuk surat pemanggilan (satu-satunya catatan BK yang bisa ia buat).
         **MENUNGGU KONFIRMASI (T-01):** format nomor surat belum ditetapkan sekolah;
         `nomor_surat_usulan` selalu `null` sampai formatnya disepakati.
-      x-roles: [bk, wali-kelas]
+        Untuk `pengembalian_id`, pratinjau boleh dibuka sebelum disetujui (untuk
+        lampiran pengajuan), tetapi surat baru bisa diterbitkan setelah disetujui.
+      x-roles: [bk]
       parameters:
         - { name: pemanggilan_id, in: query, required: false, schema: { type: integer } }
         - { name: pendampingan_id, in: query, required: false, schema: { type: integer } }
@@ -1107,12 +1159,12 @@ paths:
       description: |
         Menyimpan salinan data surat saat diterbitkan (`data_surat`), sehingga isi
         arsip tidak berubah walaupun data sumbernya diubah kemudian. Arsip tidak
-        bisa diubah atau dihapus (K-11). Wali kelas hanya untuk surat pemanggilan
-        siswa kelasnya. Surat pengembalian baru bisa diterbitkan setelah disetujui
-        kepala sekolah (409 jika belum).
+        bisa diubah atau dihapus (K-11).
+        Surat pengembalian siswa (`pengembalian_id`) hanya bisa diterbitkan jika
+        pengajuannya sudah **disetujui Kepala Sekolah** (K-14); jika belum, 409.
         **MENUNGGU KONFIRMASI (T-01):** `nomor_surat` sementara diisi manual
         (boleh kosong, tidak boleh kembar).
-      x-roles: [bk, wali-kelas]
+      x-roles: [bk]
       requestBody:
         required: true
         content:
@@ -1143,13 +1195,13 @@ paths:
         '403': { $ref: '#/components/responses/TidakBerhak' }
         '404': { $ref: '#/components/responses/TidakDitemukan' }
         '409':
-          description: Nomor surat sudah dipakai, atau pengembalian belum disetujui
+          description: Nomor surat sudah dipakai, atau pengembalian belum disetujui Kepala Sekolah
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Gagal' }
               examples:
                 nomor: { value: { success: false, message: Nomor surat sudah dipakai } }
-                belum_disetujui: { value: { success: false, message: Surat pengembalian baru bisa diterbitkan setelah disetujui kepala sekolah } }
+                belum_disetujui: { value: { success: false, message: Surat pengembalian baru bisa diterbitkan setelah disetujui Kepala Sekolah } }
 
   /api/student/bk/surat/{id}:
     parameters:
@@ -1313,7 +1365,7 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Gagal' }
-          example: { success: false, message: 'Unauthorized: Token missing' }
+          example: { success: false, message: 'Belum login: token tidak ditemukan' }
     TidakBerhak:
       description: Role tidak berhak
       content:
