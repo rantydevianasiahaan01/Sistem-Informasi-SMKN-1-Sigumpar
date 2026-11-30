@@ -374,6 +374,52 @@ exports.tabelNilai = async (req, res) => {
 };
 
 /**
+ * GET /api/student/nilai/pengampu/:mapel_id/riwayat?semester=&tahun_ajaran_id=
+ * Ringkasan riwayat perubahan nilai per siswa (halaman Riwayat, K-05):
+ * nilai komponen terakhir, nilai akhir, berapa kali diubah, dan kapan terakhir.
+ */
+exports.riwayatNilai = async (req, res) => {
+  const semester = parseSemester(req.query.semester);
+  const konteks = await ambilPengampu(req, req.params.mapel_id, req.query.tahun_ajaran_id);
+  const p = konteks.pengampu;
+
+  const { rows } = await pool.query(
+    `SELECT s.id AS siswa_id, s.nisn, s.nama_lengkap,
+            n.id AS nilai_id, n.tugas, n.kuis, n.uts, n.uas, n.praktik, n.predikat_perilaku,
+            v.rata_harian, v.nilai_perilaku, v.nilai_akhir,
+            COALESCE(r.jumlah, 0)::INT AS jumlah_perubahan, r.terakhir AS terakhir_diubah
+     FROM siswa s
+     LEFT JOIN nilai_siswa n
+       ON n.siswa_id = s.id AND n.mapel_id = $1 AND n.kelas_id = $2
+      AND n.tahun_ajaran_id = $3 AND n.semester = $4
+     LEFT JOIN v_nilai_akhir v ON v.nilai_id = n.id
+     LEFT JOIN (
+       SELECT nilai_id, COUNT(*) AS jumlah, MAX(diubah_pada) AS terakhir
+       FROM riwayat_nilai GROUP BY nilai_id
+     ) r ON r.nilai_id = n.id
+     WHERE s.id IN (${SQL_SISWA_KELAS("$2", "$3", "$5")})
+     ORDER BY s.nama_lengkap`,
+    [p.mapel_id, p.kelas_id, p.tahun_ajaran_id, semester, konteks.taAktif],
+  );
+
+  res.json({
+    success: true,
+    message: "Riwayat nilai",
+    data: {
+      pengampu: p,
+      semester,
+      siswa: rows.map((r) => ({
+        ...bentukBarisNilai(r),
+        nisn: r.nisn,
+        nama_lengkap: r.nama_lengkap,
+        jumlah_perubahan: r.jumlah_perubahan,
+        terakhir_diubah: r.terakhir_diubah,
+      })),
+    },
+  });
+};
+
+/**
  * Pastikan baris nilai_siswa ada untuk siswa-siswa ini (kosong bila baru),
  * lalu kembalikan peta siswa_id -> baris (terkunci FOR UPDATE).
  */
