@@ -499,6 +499,56 @@ paths:
         '403': { $ref: '#/components/responses/TidakBerhak' }
         '404': { $ref: '#/components/responses/TidakDitemukan' }
 
+  /api/student/bk/siswa/{id}/orang-tua:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [BK - Pendukung]
+      summary: (baru) Simpan orang tua/wali siswa dari form BK
+      description: |
+        Dipakai bagian "Orang Tua / Wali" di form BK (Figma). Bila siswa sudah
+        punya orang tua dengan `hubungan` dan `nama` yang sama, nomor HP-nya
+        diperbarui (200). Kalau belum ada, dibuat baru (201). `id` hasilnya
+        dikirim sebagai `orang_tua_id` saat membuat catatan BK. Dicatat ke audit log.
+      x-roles: [bk, wali-kelas]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nama, hubungan]
+              properties:
+                nama: { type: string, maxLength: 150 }
+                hubungan: { type: string, enum: [ayah, ibu, wali] }
+                no_hp: { type: string, maxLength: 20, nullable: true }
+            example: { nama: Rosmaida Simbolon, hubungan: ibu, no_hp: 0812-6543-2190 }
+      responses:
+        '200':
+          description: Sudah ada, nomor HP diperbarui bila berbeda
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Sukses'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/OrangTua' }
+        '201':
+          description: Dibuat
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Sukses'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/OrangTua' }
+        '400': { $ref: '#/components/responses/InputTidakValid' }
+        '401': { $ref: '#/components/responses/BelumLogin' }
+        '403': { $ref: '#/components/responses/TidakBerhak' }
+        '404': { $ref: '#/components/responses/TidakDitemukan' }
+
   # ─── Pemanggilan orang tua (PB-01) ──────────────────────────────────
   /api/student/bk/pemanggilan:
     get:

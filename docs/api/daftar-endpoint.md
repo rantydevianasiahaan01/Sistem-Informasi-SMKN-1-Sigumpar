@@ -42,6 +42,7 @@ pada tahun ajaran aktif; data lain dijawab 404.
 |---|---|---|---|---|---|
 | BK | GET | `/api/student/bk/siswa?cari=` | (baru) Cari siswa aktif untuk form BK | bk, wali-kelas, kepala-sekolah, waka-sekolah | semua halaman BK |
 | BK | GET | `/api/student/bk/siswa/{id}` | (baru) Profil siswa, orang tua, seluruh catatan BK | bk, wali-kelas, kepala-sekolah, waka-sekolah | semua halaman BK |
+| BK | POST | `/api/student/bk/siswa/{id}/orang-tua` | (baru) Simpan orang tua/wali yang diketik di form BK; dipakai sebagai orang_tua_id | bk, wali-kelas | bagian "Orang Tua / Wali" di form BK |
 | BK Pemanggilan (PB-01) | GET | `/api/student/bk/pemanggilan` | (baru) Riwayat pemanggilan; filter status, kategori, siswa, tanggal | bk, wali-kelas, kepala-sekolah, waka-sekolah | fitur BK - pemanggilan orang tua |
 | BK Pemanggilan (PB-01) | POST | `/api/student/bk/pemanggilan` | (baru) Buat pemanggilan (status awal `dijadwalkan`) | bk, wali-kelas | fitur BK - pemanggilan orang tua |
 | BK Pemanggilan (PB-01) | GET | `/api/student/bk/pemanggilan/{id}` | (baru) Detail pemanggilan | bk, wali-kelas, kepala-sekolah, waka-sekolah | fitur BK - pemanggilan orang tua |

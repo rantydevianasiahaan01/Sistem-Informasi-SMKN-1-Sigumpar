@@ -16,6 +16,7 @@ router.use(extractIdentity);
 // Pendukung
 router.get("/siswa", asyncHandler(bk.cariSiswa));
 router.get("/siswa/:id", asyncHandler(bk.profilSiswa));
+router.post("/siswa/:id/orang-tua", asyncHandler(bk.simpanOrangTua));
 
 // Pemanggilan orang tua
 router.get("/pemanggilan", asyncHandler(bk.daftarPemanggilan));

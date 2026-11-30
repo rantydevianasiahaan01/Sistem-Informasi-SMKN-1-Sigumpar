@@ -332,6 +332,73 @@ exports.profilSiswa = async (req, res) => {
   });
 };
 
+const HUBUNGAN_ORANG_TUA = ["ayah", "ibu", "wali"];
+
+/**
+ * POST /api/student/bk/siswa/:id/orang-tua
+ * Body: { nama, hubungan (ayah|ibu|wali), no_hp? }
+ * Menyimpan orang tua/wali yang diketik di form BK (Figma: "Orang Tua / Wali").
+ * Bila siswa sudah punya orang tua dengan hubungan dan nama yang sama, nomor
+ * HP-nya diperbarui (200); kalau belum ada, dibuat baru (201). Hasilnya
+ * dipakai sebagai orang_tua_id saat membuat atau mengubah catatan BK.
+ */
+exports.simpanOrangTua = async (req, res) => {
+  const konteks = await ambilKonteks(req);
+  pastikanBolehMenulis(konteks);
+  const siswaId = parseIdPositif(req.params.id, "id siswa");
+  const body = req.body || {};
+  const data = {
+    nama: parseTeks(body.nama, "nama", { wajib: true, maks: 150 }),
+    hubungan: parsePilihan(body.hubungan, "hubungan", HUBUNGAN_ORANG_TUA),
+    no_hp: parseTeks(body.no_hp, "no_hp", { maks: 20 }),
+  };
+  await pastikanAksesSiswa(konteks, siswaId);
+
+  const hasil = await dalamTransaksi(async (klien) => {
+    const { rows: ada } = await klien.query(
+      `SELECT id, nama, hubungan, no_hp FROM orang_tua
+       WHERE siswa_id = $1 AND hubungan = $2 AND LOWER(TRIM(nama)) = LOWER($3)
+       ORDER BY id LIMIT 1 FOR UPDATE`,
+      [siswaId, data.hubungan, data.nama],
+    );
+    if (ada.length) {
+      const lama = ada[0];
+      if (data.no_hp === null || data.no_hp === lama.no_hp) return { baru: false, baris: lama };
+      const { rows } = await klien.query(
+        `UPDATE orang_tua SET no_hp = $2, updated_at = NOW() WHERE id = $1
+         RETURNING id, nama, hubungan, no_hp`,
+        [lama.id, data.no_hp],
+      );
+      await catatAudit(klien, req, konteks, {
+        aksi: "ubah_orang_tua",
+        entitas: "orang_tua",
+        entitasId: lama.id,
+        dataLama: { no_hp: lama.no_hp },
+        dataBaru: { no_hp: data.no_hp },
+      });
+      return { baru: false, baris: rows[0] };
+    }
+    const { rows } = await klien.query(
+      `INSERT INTO orang_tua (siswa_id, nama, hubungan, no_hp) VALUES ($1, $2, $3, $4)
+       RETURNING id, nama, hubungan, no_hp`,
+      [siswaId, data.nama, data.hubungan, data.no_hp],
+    );
+    await catatAudit(klien, req, konteks, {
+      aksi: "buat_orang_tua",
+      entitas: "orang_tua",
+      entitasId: rows[0].id,
+      dataBaru: { siswa_id: siswaId, ...data },
+    });
+    return { baru: true, baris: rows[0] };
+  });
+
+  res.status(hasil.baru ? 201 : 200).json({
+    success: true,
+    message: hasil.baru ? "Data orang tua disimpan" : "Data orang tua diperbarui",
+    data: hasil.baris,
+  });
+};
+
 // ─── Pemanggilan orang tua ───────────────────────────────────────
 
 const SELECT_PEMANGGILAN = `
