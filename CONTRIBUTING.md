@@ -57,7 +57,7 @@ git push -u origin fitur/PB-05-input-nilai
 - **Judul:** sama dengan task, misalnya `PB-05 Input Nilai: penilaian harian dinamis`
 - **Deskripsi:**
   - Apa yang diubah
-  - Cara mengetes (halaman mana, login sebagai role apa)
+  - Cara mengetes (halaman mana, login sebagai role apa), dan hasil `npm test` bila service-nya punya uji
   - Screenshot tampilan (untuk perubahan front end)
 
 ## Checklist PM sebelum merge
@@ -66,6 +66,7 @@ git push -u origin fitur/PB-05-input-nilai
 - [ ] Tidak ada file rahasia (`.env`, `.env.*` selain `.env.example`) atau isi `uploads/`
 - [ ] Fitur sudah dicoba dan sesuai desain Figma
 - [ ] Perubahan database ditulis sebagai file migration baru di `database/`, bukan mengubah tabel manual
+- [ ] `npm test` lulus untuk service yang diubah (bila service itu punya folder `tests/`)
 
 ## Jika terjadi konflik
 
@@ -87,6 +88,31 @@ Kalau ragu, **jangan hapus kode orang lain**: tanyakan ke pemilik kode atau PM d
 - `node_modules/`.
 
 Semua sudah diatur di `.gitignore`. Sebelum commit, selalu cek dengan `git status`.
+
+## File uji
+
+File uji **boleh** masuk repo, dengan aturan berikut:
+
+- Letaknya di `backend/<service>/tests/`, bernama `*.test.js`, memakai test runner bawaan
+  Node (`node:test` dan `node:assert`), tanpa library tambahan.
+- Dijalankan dengan `npm test` dari folder service. Biasanya di dalam container, setelah
+  service di-build ulang:
+
+  ```bash
+  docker compose -p proyek-smk-n1-sigumpar-microservice up -d --build --no-deps student-service
+  docker exec external-pkm-smkn1-sigumpar-student-service npm test
+  ```
+
+- **Tanpa data asli.** Uji membuat datanya sendiri dengan penanda yang jelas (misalnya
+  NISN `UJI...`, akun `uji.api.*`, kelas `UJI-...`) dan menghapusnya lagi di akhir, juga
+  saat uji gagal. Jangan membaca atau mengubah data siswa, guru, atau akun yang sudah ada.
+  Kalau uji perlu mengubah tabel akun, pakai schema sementara (contoh:
+  `backend/auth-service/tests/seed.test.js`).
+- **Tanpa password atau rahasia.** Jangan menulis password asli, isi `.env`, atau token
+  sungguhan. Token uji dibuat di dalam uji dari id acak; password di uji hanya nilai contoh.
+- Jalankan hanya di laptop atau database pengembangan. Uji menolak berjalan bila
+  `NODE_ENV=production`. Jangan jalankan di server sekolah.
+- Skrip uji sekali pakai (coba-coba) dan cadangan database tetap **tidak** di-commit.
 
 ## Database
 
