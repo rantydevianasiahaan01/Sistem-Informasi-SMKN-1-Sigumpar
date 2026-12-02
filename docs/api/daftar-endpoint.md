@@ -72,13 +72,14 @@ Endpoint lama yang tetap: `/api/student/surat-panggilan` (fitur lama, sampai hal
 
 ## PKL (vocational-service)
 
-API perpindahan dikerjakan di Sprint 5 (K-42). Data perpindahan permanen, tanpa ubah/hapus (K-21).
+API perpindahan dibuat di Sprint 5 (K-42). Data perpindahan permanen, tanpa ubah/hapus (K-21). Lokasi yang sudah tercatat di riwayat perpindahan tidak bisa dihapus.
 
 | Modul | Method | Endpoint | Deskripsi | Role | Halaman Figma |
 |---|---|---|---|---|---|
 | PKL | GET | `/api/vocational/pkl/lokasi` | Daftar penempatan / lokasi PKL (endpoint lama, tetap) | vokasi, kepala-sekolah, waka-sekolah | Menu PKL |
-| PKL | GET | `/api/vocational/pkl/perpindahan?siswa_id=` | (baru, Sprint 5) Riwayat perpindahan lokasi | vokasi, kepala-sekolah, waka-sekolah | Menu PKL |
-| PKL | POST | `/api/vocational/pkl/perpindahan` | (baru, Sprint 5) Catat perpindahan; `urutan` otomatis | vokasi | Menu PKL |
+| PKL | DELETE | `/api/vocational/pkl/lokasi/{id}` | Hapus lokasi (endpoint lama); 409 bila sudah tercatat di riwayat perpindahan | vokasi | Menu PKL |
+| PKL | GET | `/api/vocational/pkl/perpindahan?siswa_id=` | (Sprint 5) Riwayat perpindahan lokasi | vokasi, kepala-sekolah, waka-sekolah | Menu PKL |
+| PKL | POST | `/api/vocational/pkl/perpindahan` | (Sprint 5) Catat perpindahan; `urutan` otomatis; 409 bila lokasi sudah dipakai | vokasi | Menu PKL |
 
 ## Pertanyaan terbuka
 

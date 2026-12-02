@@ -1226,7 +1226,7 @@ paths:
         '404': { $ref: '#/components/responses/TidakDitemukan' }
 
   # =====================================================================
-  # PKL (vocational-service). API perpindahan dikerjakan Sprint 5 (K-42).
+  # PKL (vocational-service). API perpindahan dibuat di Sprint 5 (K-42).
   # =====================================================================
   /api/vocational/pkl/lokasi:
     get:
@@ -1239,10 +1239,36 @@ paths:
           description: Berhasil (bentuk respons mengikuti endpoint lama)
         '401': { $ref: '#/components/responses/BelumLogin' }
 
+  /api/vocational/pkl/lokasi/{id}:
+    delete:
+      tags: [PKL]
+      summary: Hapus lokasi PKL (endpoint lama)
+      description: |
+        Endpoint existing (`pklController.deleteLokasiPKL`). Sejak Sprint 5 lokasi yang
+        sudah tercatat di riwayat perpindahan (sebagai asal atau tujuan) tidak bisa
+        dihapus (K-21) dan dijawab 409. Respons error endpoint lama memakai field `error`.
+      x-roles: [vokasi]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Dihapus
+        '404':
+          description: Lokasi tidak ditemukan
+        '409':
+          description: Lokasi sudah tercatat di riwayat perpindahan
+          content:
+            application/json:
+              example: { success: false, error: Lokasi PKL ini sudah tercatat di riwayat perpindahan dan tidak bisa dihapus }
+
   /api/vocational/pkl/perpindahan:
     get:
       tags: [PKL]
-      summary: (baru, Sprint 5) Riwayat perpindahan lokasi PKL
+      summary: (Sprint 5) Riwayat perpindahan lokasi PKL
+      description: Tanpa `siswa_id` mengembalikan perpindahan semua siswa.
       x-roles: [vokasi, kepala-sekolah, waka-sekolah]
       parameters:
         - $ref: '#/components/parameters/SiswaIdFilter'
@@ -1257,16 +1283,25 @@ paths:
                   - type: object
                     properties:
                       data: { type: array, items: { $ref: '#/components/schemas/Perpindahan' } }
+        '400':
+          description: siswa_id bukan bilangan bulat positif
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Gagal' }
         '401': { $ref: '#/components/responses/BelumLogin' }
         '403': { $ref: '#/components/responses/TidakBerhak' }
     post:
       tags: [PKL]
-      summary: (baru, Sprint 5) Catat perpindahan lokasi PKL
+      summary: (Sprint 5) Catat perpindahan lokasi PKL
       description: |
         Data perpindahan permanen: tidak ada ubah/hapus (K-21). `urutan` diberikan
         otomatis per siswa. Lokasi tujuan dibuat lebih dulu lewat
         `POST /api/vocational/pkl/lokasi` (endpoint lama). Lokasi asal dan tujuan
-        harus milik siswa yang sama dan tidak boleh sama.
+        harus milik siswa yang sama dan tidak boleh sama. `tanggal_pindah` tidak
+        boleh sebelum tanggal mulai lokasi asal. Lokasi asal yang sudah pernah
+        dipindahkan, atau lokasi tujuan yang sudah tercatat di perpindahan lain,
+        ditolak 409. `dicatat_oleh` diisi dari token (`sub`).
+        Respons error berisi `message` dan juga `error` (untuk halaman lama vocational).
       x-roles: [vokasi]
       requestBody:
         required: true
@@ -1304,6 +1339,12 @@ paths:
         '401': { $ref: '#/components/responses/BelumLogin' }
         '403': { $ref: '#/components/responses/TidakBerhak' }
         '404': { $ref: '#/components/responses/TidakDitemukan' }
+        '409':
+          description: Lokasi asal sudah pernah dipindahkan, atau lokasi tujuan sudah tercatat
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Gagal' }
+              example: { success: false, message: Lokasi asal sudah pernah dipindahkan. Pilih lokasi PKL siswa yang sedang aktif }
 
 # =======================================================================
 components:
@@ -1798,4 +1839,4 @@ components:
         disetujui_oleh: { $ref: '#/components/schemas/PenyetujuPindah' }
         dokumen_pendukung: { type: string, nullable: true }
         dicatat_oleh: { type: string, format: uuid, nullable: true }
-        dicatat_pada: { type: string, example: '2026-11-27 15:20' }
+        dicatat_pada: { type: string, description: Waktu dicatat dalam WIB, example: '2026-11-27 15:20' }

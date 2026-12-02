@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const pramukaController = require("../controllers/pramukaController");
 const pklController = require("../controllers/pklController");
+const perpindahanPklController = require("../controllers/perpindahanPklController");
 const ukkController = require("../controllers/ukkController");
 const extractIdentity = require("../middleware/extractIdentity");
 const upload = require("../middleware/upload");
@@ -54,6 +55,10 @@ router.delete(
   extractIdentity,
   pklController.deleteLokasiPKL,
 );
+
+// ── PKL: PERPINDAHAN LOKASI (Sprint 5, K-21: permanen, tanpa ubah/hapus) ──
+router.get("/pkl/perpindahan", extractIdentity, perpindahanPklController.getPerpindahanPKL);
+router.post("/pkl/perpindahan", extractIdentity, perpindahanPklController.createPerpindahanPKL);
 
 // ── PKL: PROGRES ──────────────────────────────────────────────────────────
 router.get("/pkl/progres", extractIdentity, pklController.getAllProgresPKL);
