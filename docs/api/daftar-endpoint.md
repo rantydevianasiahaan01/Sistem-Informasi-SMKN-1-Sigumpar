@@ -23,7 +23,6 @@ berisi mapel + kelas + guru, jadi berperan sebagai "pengampu".
 | Input Nilai | PUT | `/api/student/nilai/pengampu/{mapel_id}` | (baru) Simpan nilai banyak siswa; hanya kolom yang dikirim yang diubah; tercatat di riwayat | guru-mapel | fitur guru mapel - input nilai & Rekap |
 | Input Nilai | PUT | `/api/student/nilai/pengampu/{mapel_id}/bobot` | (baru) Panel Atur Bobot, total wajib 100 (K-03) | guru-mapel | fitur guru mapel - input nilai & Rekap |
 | Input Nilai | PUT | `/api/student/nilai/pengampu/{mapel_id}/konversi-perilaku` | (baru) Modal Konversi Nilai Perilaku A-E, diisi guru (K-04) | guru-mapel | fitur guru mapel - input nilai & Rekap |
-| Input Nilai | GET | `/api/student/nilai/pengampu/{mapel_id}/riwayat?semester=` | (baru) Halaman Riwayat: nilai terakhir, berapa kali diubah, terakhir diubah (K-05) | guru-mapel | fitur guru mapel - input nilai & Rekap |
 | Input Nilai | GET | `/api/student/nilai/pengampu/{mapel_id}/harian?semester=` | (baru) Daftar penilaian harian P1, P2, ... | guru-mapel | fitur guru mapel - input nilai & Rekap |
 | Input Nilai | POST | `/api/student/nilai/pengampu/{mapel_id}/harian` | (baru) Tombol "+ Tambah" penilaian harian; nomor P otomatis (K-01) | guru-mapel | fitur guru mapel - input nilai & Rekap |
 | Input Nilai | GET | `/api/student/nilai/harian/{id}` | (baru) Satu penilaian harian + nilai semua siswa | guru-mapel | fitur guru mapel - input nilai & Rekap |
