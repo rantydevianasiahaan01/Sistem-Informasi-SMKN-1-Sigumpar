@@ -9,13 +9,16 @@ const { createError } = require("../middleware/errorHandler");
  * Skema: tabel existing + migration_004_sprint4_bk.sql dan tabel orang_tua
  * (academic migration_004), sesuai K-41.
  *
- * Aturan akses (dari catatan PDM v2; lihat pertanyaan terbuka di
- * docs/api/daftar-endpoint.md):
- *   bk                         : buat, ubah, lihat semua
- *   wali-kelas                 : buat dan lihat untuk siswa di kelas perwaliannya
- *                                (tahun ajaran aktif); ubah hanya catatan buatannya
- *   kepala-sekolah, waka-sekolah: lihat semua
- *   role lain                  : ditolak
+ * Aturan akses (K-13, K-14; lihat docs/keputusan.md):
+ *   bk                          : satu-satunya yang membuat dan mengubah catatan,
+ *                                 lampiran, dan surat BK; lihat semua
+ *   wali-kelas                  : hanya melihat siswa di kelas perwaliannya
+ *                                 (tahun ajaran aktif); pemanggilan oleh wali
+ *                                 kelas tidak dicatat di sistem (K-13)
+ *   kepala-sekolah              : lihat semua; satu-satunya yang memutuskan
+ *                                 pengajuan pengembalian (K-14)
+ *   waka-sekolah                : lihat semua
+ *   role lain                   : ditolak
  *
  * Semua pembuatan dan perubahan dicatat ke audit_log (catatan PDM: "log BK
  * memakai audit_log"). Tidak ada penghapusan data BK, lampiran, maupun arsip
@@ -1432,8 +1435,8 @@ const JENIS_SURAT_DARI_INDUK = {
 };
 
 /**
- * Susun data pengisi template untuk satu catatan BK. Wali kelas hanya
- * untuk surat pemanggilan (satu-satunya catatan BK yang bisa ia buat).
+ * Susun data pengisi template untuk satu catatan BK. Hanya Guru BK yang
+ * boleh membuat pratinjau dan menerbitkan surat (K-13).
  */
 const susunDataSurat = async (konteks, sumber) => {
   if (konteks.peran === "pimpinan") {
@@ -1472,7 +1475,7 @@ const susunDataSurat = async (konteks, sumber) => {
       catatan,
       penandatangan: {
         nama: konteks.namaLengkap,
-        jabatan: konteks.peran === "bk" ? "Guru BK" : "Wali Kelas",
+        jabatan: "Guru BK",
       },
     },
   };
