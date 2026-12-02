@@ -247,6 +247,27 @@ const parsePaging = (query) => {
   return { batas, offset: (halaman - 1) * batas, halaman };
 };
 
+/**
+ * Jumlah per status untuk kartu ringkasan di atas tabel daftar BK.
+ * Memakai filter yang sama dengan daftar (periode, siswa, kategori/jenis, dan
+ * batas wali kelas), KECUALI filter status, supaya setiap kartu tetap
+ * menunjukkan jumlahnya saat salah satu status sedang dipilih.
+ * Hasil: { <status>: n, ..., total: n }, status yang tidak ada bernilai 0.
+ */
+const hitungRingkasan = async (tabel, where, params, daftarStatus) => {
+  const { rows } = await pool.query(
+    `SELECT p.status, COUNT(*)::INT AS jumlah FROM ${tabel} p ${where} GROUP BY p.status`,
+    params,
+  );
+  const ringkasan = Object.fromEntries(daftarStatus.map((st) => [st, 0]));
+  let total = 0;
+  for (const r of rows) {
+    ringkasan[r.status] = r.jumlah;
+    total += r.jumlah;
+  }
+  return { ...ringkasan, total };
+};
+
 // Kelas siswa saat ini (siswa.kelas_id) untuk ditampilkan di daftar.
 const JOIN_KELAS_AKTIF = (aliasSiswa) => `
   LEFT JOIN kelas kls ON kls.id = ${aliasSiswa}.kelas_id
@@ -461,7 +482,6 @@ exports.daftarPemanggilan = async (req, res) => {
     syarat.push(sql.replace("?", `$${params.length}`));
   };
 
-  if (req.query.status) tambah("p.status = ?", parsePilihan(req.query.status, "status", STATUS_PANGGILAN));
   if (req.query.kategori) tambah("p.kategori = ?", parsePilihan(req.query.kategori, "kategori", KATEGORI_BK));
   if (req.query.siswa_id) tambah("p.siswa_id = ?", parseIdPositif(req.query.siswa_id, "siswa_id"));
   if (req.query.dari) tambah("p.tanggal_panggilan >= ?", parseTanggal(req.query.dari, "dari"));
@@ -471,8 +491,12 @@ exports.daftarPemanggilan = async (req, res) => {
     syarat.push(`p.siswa_id IN (${SUBQUERY_SISWA_WALI(`$${params.length}`)})`);
   }
 
+  // Ringkasan memakai semua filter kecuali status.
+  const whereRingkasan = syarat.length ? `WHERE ${syarat.join(" AND ")}` : "";
+  const paramsRingkasan = [...params];
+  if (req.query.status) tambah("p.status = ?", parsePilihan(req.query.status, "status", STATUS_PANGGILAN));
   const where = syarat.length ? `WHERE ${syarat.join(" AND ")}` : "";
-  const [daftar, jumlah] = await Promise.all([
+  const [daftar, jumlah, ringkasan] = await Promise.all([
     pool.query(
       `${SELECT_PEMANGGILAN} ${where}
        ORDER BY p.tanggal_panggilan DESC, p.id DESC
@@ -480,6 +504,7 @@ exports.daftarPemanggilan = async (req, res) => {
       [...params, batas, offset],
     ),
     pool.query(`SELECT COUNT(*)::INT AS total FROM pemanggilan_ortu p ${where}`, params),
+    hitungRingkasan("pemanggilan_ortu", whereRingkasan, paramsRingkasan, STATUS_PANGGILAN),
   ]);
 
   res.json({
@@ -487,6 +512,7 @@ exports.daftarPemanggilan = async (req, res) => {
     message: "Daftar pemanggilan",
     data: daftar.rows,
     paging: { halaman, batas, total: jumlah.rows[0].total },
+    ringkasan,
   });
 };
 
@@ -692,7 +718,6 @@ exports.daftarPendampingan = async (req, res) => {
     syarat.push(sql.replace("?", `$${params.length}`));
   };
 
-  if (req.query.status) tambah("p.status = ?", parsePilihan(req.query.status, "status", STATUS_PENDAMPINGAN));
   if (req.query.jenis) tambah("p.jenis = ?", parsePilihan(req.query.jenis, "jenis", JENIS_PENDAMPINGAN));
   if (req.query.siswa_id) tambah("p.siswa_id = ?", parseIdPositif(req.query.siswa_id, "siswa_id"));
   if (req.query.dari) tambah("p.tanggal >= ?", parseTanggal(req.query.dari, "dari"));
@@ -702,8 +727,12 @@ exports.daftarPendampingan = async (req, res) => {
     syarat.push(`p.siswa_id IN (${SUBQUERY_SISWA_WALI(`$${params.length}`)})`);
   }
 
+  // Ringkasan memakai semua filter kecuali status.
+  const whereRingkasan = syarat.length ? `WHERE ${syarat.join(" AND ")}` : "";
+  const paramsRingkasan = [...params];
+  if (req.query.status) tambah("p.status = ?", parsePilihan(req.query.status, "status", STATUS_PENDAMPINGAN));
   const where = syarat.length ? `WHERE ${syarat.join(" AND ")}` : "";
-  const [daftar, jumlah] = await Promise.all([
+  const [daftar, jumlah, ringkasan] = await Promise.all([
     pool.query(
       `${SELECT_PENDAMPINGAN} ${where}
        ORDER BY p.tanggal DESC, p.id DESC
@@ -711,6 +740,7 @@ exports.daftarPendampingan = async (req, res) => {
       [...params, batas, offset],
     ),
     pool.query(`SELECT COUNT(*)::INT AS total FROM pendampingan_ortu p ${where}`, params),
+    hitungRingkasan("pendampingan_ortu", whereRingkasan, paramsRingkasan, STATUS_PENDAMPINGAN),
   ]);
 
   res.json({
@@ -718,6 +748,7 @@ exports.daftarPendampingan = async (req, res) => {
     message: "Daftar pendampingan",
     data: daftar.rows,
     paging: { halaman, batas, total: jumlah.rows[0].total },
+    ringkasan,
   });
 };
 
@@ -919,7 +950,6 @@ exports.daftarPengembalian = async (req, res) => {
     syarat.push(sql.replace("?", `$${params.length}`));
   };
 
-  if (req.query.status) tambah("p.status = ?", parsePilihan(req.query.status, "status", STATUS_PENGEMBALIAN));
   if (req.query.jenis) tambah("p.jenis = ?", parsePilihan(req.query.jenis, "jenis", JENIS_PENGEMBALIAN));
   if (req.query.siswa_id) tambah("p.siswa_id = ?", parseIdPositif(req.query.siswa_id, "siswa_id"));
   if (konteks.peran === "wali") {
@@ -927,8 +957,12 @@ exports.daftarPengembalian = async (req, res) => {
     syarat.push(`p.siswa_id IN (${SUBQUERY_SISWA_WALI(`$${params.length}`)})`);
   }
 
+  // Ringkasan memakai semua filter kecuali status.
+  const whereRingkasan = syarat.length ? `WHERE ${syarat.join(" AND ")}` : "";
+  const paramsRingkasan = [...params];
+  if (req.query.status) tambah("p.status = ?", parsePilihan(req.query.status, "status", STATUS_PENGEMBALIAN));
   const where = syarat.length ? `WHERE ${syarat.join(" AND ")}` : "";
-  const [daftar, jumlah] = await Promise.all([
+  const [daftar, jumlah, ringkasan] = await Promise.all([
     pool.query(
       `${SELECT_PENGEMBALIAN} ${where}
        ORDER BY (p.status = 'diajukan') DESC, p.tanggal_pengajuan DESC, p.id DESC
@@ -936,6 +970,7 @@ exports.daftarPengembalian = async (req, res) => {
       [...params, batas, offset],
     ),
     pool.query(`SELECT COUNT(*)::INT AS total FROM pengembalian_siswa p ${where}`, params),
+    hitungRingkasan("pengembalian_siswa", whereRingkasan, paramsRingkasan, STATUS_PENGEMBALIAN),
   ]);
 
   res.json({
@@ -943,6 +978,7 @@ exports.daftarPengembalian = async (req, res) => {
     message: "Daftar pengembalian",
     data: daftar.rows,
     paging: { halaman, batas, total: jumlah.rows[0].total },
+    ringkasan,
   });
 };
 

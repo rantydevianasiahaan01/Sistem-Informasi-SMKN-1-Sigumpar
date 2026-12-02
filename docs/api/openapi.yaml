@@ -576,6 +576,7 @@ paths:
                   - type: object
                     properties:
                       data: { type: array, items: { $ref: '#/components/schemas/Pemanggilan' } }
+                      ringkasan: { $ref: '#/components/schemas/RingkasanPemanggilan' }
         '400': { $ref: '#/components/responses/InputTidakValid' }
         '401': { $ref: '#/components/responses/BelumLogin' }
         '403': { $ref: '#/components/responses/TidakBerhak' }
@@ -701,6 +702,7 @@ paths:
                   - type: object
                     properties:
                       data: { type: array, items: { $ref: '#/components/schemas/Pendampingan' } }
+                      ringkasan: { $ref: '#/components/schemas/RingkasanPendampingan' }
         '401': { $ref: '#/components/responses/BelumLogin' }
         '403': { $ref: '#/components/responses/TidakBerhak' }
     post:
@@ -802,6 +804,7 @@ paths:
                   - type: object
                     properties:
                       data: { type: array, items: { $ref: '#/components/schemas/Pengembalian' } }
+                      ringkasan: { $ref: '#/components/schemas/RingkasanPengembalian' }
         '401': { $ref: '#/components/responses/BelumLogin' }
         '403': { $ref: '#/components/responses/TidakBerhak' }
     post:
@@ -1417,6 +1420,37 @@ components:
                 halaman: { type: integer, example: 1 }
                 batas: { type: integer, example: 50 }
                 total: { type: integer, example: 3 }
+    RingkasanPemanggilan:
+      type: object
+      description: |
+        Jumlah per status untuk kartu ringkasan. Memakai semua filter daftar
+        (kategori, siswa, periode, batas wali kelas) KECUALI `status`, dan tidak
+        dibatasi `batas`/`halaman`. Semua status selalu ada (0 bila kosong).
+      properties:
+        dijadwalkan: { type: integer, example: 2 }
+        hadir: { type: integer, example: 1 }
+        tidak_hadir: { type: integer, example: 0 }
+        dijadwal_ulang: { type: integer, example: 0 }
+        selesai: { type: integer, example: 5 }
+        total: { type: integer, example: 8 }
+    RingkasanPendampingan:
+      type: object
+      description: Seperti RingkasanPemanggilan, untuk status pendampingan.
+      properties:
+        masih_berjalan: { type: integer, example: 1 }
+        selesai: { type: integer, example: 4 }
+        total: { type: integer, example: 5 }
+    RingkasanPengembalian:
+      type: object
+      description: |
+        Seperti RingkasanPemanggilan, untuk status pengembalian. Kartu
+        "Menunggu Persetujuan" Kepala Sekolah memakai `diajukan`.
+      properties:
+        diajukan: { type: integer, example: 2 }
+        disetujui: { type: integer, example: 1 }
+        ditolak: { type: integer, example: 0 }
+        selesai: { type: integer, example: 3 }
+        total: { type: integer, example: 6 }
     Gagal:
       type: object
       required: [success, message]

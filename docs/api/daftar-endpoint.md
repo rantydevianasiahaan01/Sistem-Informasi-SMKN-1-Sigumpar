@@ -40,6 +40,11 @@ wali kelas tidak dicatat di sistem (K-13). Wali kelas hanya **melihat** siswa ke
 perwaliannya pada tahun ajaran aktif; data lain dijawab 404. Setiap pengembalian siswa
 **wajib disetujui Kepala Sekolah di sistem** (K-14).
 
+Daftar pemanggilan, pendampingan, dan pengembalian mengembalikan `ringkasan` (jumlah per
+status + `total`) untuk kartu di atas tabel. Ringkasan memakai semua filter daftar kecuali
+`status`, tidak dibatasi halaman, dan ikut batas wali kelas. Kartu "Menunggu Persetujuan"
+Kepala Sekolah memakai `ringkasan.diajukan`.
+
 | Modul | Method | Endpoint | Deskripsi | Role | Halaman Figma |
 |---|---|---|---|---|---|
 | BK | GET | `/api/student/bk/siswa?cari=` | (baru) Cari siswa aktif untuk form BK | bk, wali-kelas, kepala-sekolah, waka-sekolah | semua halaman BK |
