@@ -42,6 +42,7 @@ import {
   ChevronRight,
   Menu,
   X,
+  ArrowLeftRight,
   LifeBuoy,
   Phone,
   Heart,
@@ -99,6 +100,7 @@ import LaporanKegiatanPage from "./pages/pramuka/LaporanKegiatanPage";
 import LokasiPKLPage from "./pages/vokasi/LokasiPKLPage";
 import ProgresPKLPage from "./pages/vokasi/ProgresPKLPage";
 import NilaiPKLPage from "./pages/vokasi/NilaiPKLPage";
+import PerpindahanPKLPage from "./pages/vokasi/perpindahan-pkl/PerpindahanPKLPage";
 import SoalUKKPage from "./pages/vokasi/SoalUKKPage";
 import ProgresUKKPage from "./pages/vokasi/ProgresUKKPage";
 import NilaiUKKPage from "./pages/vokasi/NilaiUKKPage";
@@ -480,6 +482,10 @@ const App = () => {
                     <BadgeCheck size={13} />
                     <span>Input Nilai PKL</span>
                   </NavLink>
+                  <NavLink to="/vokasi/perpindahan-pkl" className={subNavClass}>
+                    <ArrowLeftRight size={13} />
+                    <span>Perpindahan &amp; Riwayat Lokasi</span>
+                  </NavLink>
                 </NavSubDropdown>
 
                 <NavSubDropdown
@@ -662,6 +668,7 @@ const App = () => {
             <Route path="/vokasi/lokasi-pkl" element={<LokasiPKLPage />} />
             <Route path="/vokasi/progres-pkl" element={<ProgresPKLPage />} />
             <Route path="/vokasi/nilai-pkl" element={<NilaiPKLPage />} />
+            <Route path="/vokasi/perpindahan-pkl" element={<PerpindahanPKLPage />} />
             <Route path="/vokasi/soal-ukk" element={<SoalUKKPage />} />
             <Route path="/vokasi/progres-ukk" element={<ProgresUKKPage />} />
             <Route path="/vokasi/nilai-ukk" element={<NilaiUKKPage />} />

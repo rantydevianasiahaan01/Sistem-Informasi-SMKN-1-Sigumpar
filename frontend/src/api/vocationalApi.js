@@ -141,6 +141,12 @@ export const vocationalApi = {
   deleteLokasiPKL: (id) =>
     axiosInstance.delete(`/api/vocational/pkl/lokasi/${id}`),
 
+  // ── PKL: Perpindahan lokasi (API Sprint 5, docs/api/openapi.yaml) ─────────
+  getPerpindahanPKL: (params = {}) =>
+    axiosInstance.get("/api/vocational/pkl/perpindahan", { params }),
+  createPerpindahanPKL: (data) =>
+    axiosInstance.post("/api/vocational/pkl/perpindahan", data),
+
   // ── PKL: Progres ──────────────────────────────────────────────────────────
   getAllProgresPKL: (params = {}) =>
     axiosInstance.get("/api/vocational/pkl/progres", { params }),

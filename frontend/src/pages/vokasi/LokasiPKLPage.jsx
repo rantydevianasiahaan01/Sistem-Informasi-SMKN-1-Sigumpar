@@ -18,6 +18,13 @@ import {
 } from "../../utils/importExcel";
 import { vocationalApi } from "../../api/vocationalApi";
 import { TableLoadingRow } from "../../components/common/PageLoading";
+import { useNavigate } from "react-router-dom";
+import {
+  ambilPerpindahan,
+  hitungPindahPerSiswa,
+  LABEL_STATUS_LOKASI,
+  statusLokasi,
+} from "./perpindahan-pkl/pkl";
 
 const scrollToForm = () => {
   document
@@ -56,6 +63,11 @@ export default function LokasiPKLPage() {
   } = useTahunAjaran();
 
   const [tab, setTab] = useState("input");
+  const navigate = useNavigate();
+
+  // Sprint 4: status PKL & perpindahan (API perpindahan menyusul di Sprint 5)
+  const [perpindahanList, setPerpindahanList] = useState([]);
+  const [filterStatus, setFilterStatus] = useState("");
 
   const [kelasList, setKelasList] = useState([]);
   const [siswaList, setSiswaList] = useState([]);
@@ -125,10 +137,20 @@ export default function LokasiPKLPage() {
     searchQuery,
   ]);
 
+  const pindahPerSiswa = useMemo(
+    () => hitungPindahPerSiswa(perpindahanList),
+    [perpindahanList],
+  );
+
   const filteredLokasi = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return lokasiList;
-    return lokasiList.filter(
+    const sesuaiStatus = filterStatus
+      ? lokasiList.filter(
+          (item) => statusLokasi(item, perpindahanList) === filterStatus,
+        )
+      : lokasiList;
+    if (!q) return sesuaiStatus;
+    return sesuaiStatus.filter(
       (item) =>
         String(item.nama_siswa || "")
           .toLowerCase()
@@ -144,7 +166,7 @@ export default function LokasiPKLPage() {
           .toLowerCase()
           .includes(q),
     );
-  }, [lokasiList, searchQuery]);
+  }, [lokasiList, searchQuery, filterStatus, perpindahanList]);
 
   const loadKelas = async () => {
     setLoadingKelas(true);
@@ -188,6 +210,10 @@ export default function LokasiPKLPage() {
         tahunAjaranId ? { tahun_ajaran_id: tahunAjaranId } : {},
       );
       setLokasiList(Array.isArray(res.data?.data) ? res.data.data : []);
+      // Perpindahan hanya pelengkap status; gagal dimuat tidak menghentikan halaman
+      ambilPerpindahan()
+        .then((pin) => setPerpindahanList(pin.data))
+        .catch(() => setPerpindahanList([]));
     } catch (err) {
       console.error("Gagal memuat lokasi PKL:", err);
       toast.error("Gagal memuat data lokasi PKL");
@@ -928,12 +954,27 @@ export default function LokasiPKLPage() {
                 </div>
               </div>
 
-              <div className="px-4 md:px-6 pt-4">
-                <SearchBar
-                  value={searchQuery}
-                  onChange={setSearchQuery}
-                  placeholder="Cari siswa, kelas, atau perusahaan..."
-                />
+              <div className="px-4 md:px-6 pt-4 flex flex-wrap items-center gap-3">
+                <div className="flex-1 min-w-[220px]">
+                  <SearchBar
+                    value={searchQuery}
+                    onChange={setSearchQuery}
+                    placeholder="Cari siswa, kelas, atau perusahaan..."
+                  />
+                </div>
+                <select
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value)}
+                  aria-label="Saring status PKL"
+                  className="border border-gray-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+                >
+                  <option value="">Semua Status PKL</option>
+                  {Object.entries(LABEL_STATUS_LOKASI).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="overflow-x-auto">
@@ -946,6 +987,7 @@ export default function LokasiPKLPage() {
                       <th className="px-5 py-3 text-left">Perusahaan</th>
                       <th className="px-5 py-3 text-left">Posisi</th>
                       <th className="px-5 py-3 text-left">Periode</th>
+                      <th className="px-5 py-3 text-left">Status PKL</th>
                       <th className="px-5 py-3 text-center">Aksi</th>
                     </tr>
                   </thead>
@@ -953,20 +995,31 @@ export default function LokasiPKLPage() {
                   {/* <--- [DIUBAH] Mengganti <divide-y> menjadi <tbody> standar */}
                   <tbody className="divide-y divide-gray-50">
                     {loadingLokasi ? (
-                      <TableLoadingRow colSpan={7} label="Memuat data lokasi PKL..." />
+                      <TableLoadingRow colSpan={8} label="Memuat data lokasi PKL..." />
                     ) : filteredLokasi.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={7}
+                          colSpan={8}
                           className="py-12 text-center text-gray-400"
                         >
-                          {searchQuery
+                          {searchQuery || filterStatus
                             ? "Tidak ada lokasi yang cocok"
                             : "Belum ada data lokasi PKL."}
                         </td>
                       </tr>
                     ) : (
-                      pgLokasi.items.map((item) => (
+                      pgLokasi.items.map((item) => {
+                        const status = statusLokasi(item, perpindahanList);
+                        const gaya = LABEL_STATUS_LOKASI[status];
+                        const jumlahPindah =
+                          pindahPerSiswa[String(item.siswa_id)] || 0;
+                        // Penempatan yang sudah tercatat di perpindahan tidak boleh dihapus (K-21)
+                        const terkunciPindah = perpindahanList.some(
+                          (p) =>
+                            String(p.lokasi_asal_id) === String(item.id) ||
+                            String(p.lokasi_tujuan_id) === String(item.id),
+                        );
+                        return (
                         <tr key={item.id} className="hover:bg-gray-50/70">
                           <td className="px-5 py-3">
                             {item.foto_url ? (
@@ -989,6 +1042,11 @@ export default function LokasiPKLPage() {
                             <p className="text-xs font-normal text-gray-400">
                               {item.nisn || "-"}
                             </p>
+                            {jumlahPindah > 0 && (
+                              <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-semibold">
+                                {jumlahPindah}× pindah
+                              </span>
+                            )}
                           </td>
 
                           <td className="px-5 py-3 text-gray-600">
@@ -1012,28 +1070,75 @@ export default function LokasiPKLPage() {
                           </td>
 
                           <td className="px-5 py-3">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold whitespace-nowrap ${gaya.warna}`}
+                            >
+                              <span className={`w-1.5 h-1.5 rounded-full ${gaya.titik}`} />
+                              {gaya.label}
+                            </span>
+                          </td>
+
+                          <td className="px-5 py-3">
                             <div className="flex justify-center gap-2">
-                              <button
-                                onClick={() => handleEdit(item)}
-                                className="px-3 py-1.5 rounded-lg bg-yellow-50 text-yellow-600 hover:bg-yellow-100 text-xs font-semibold"
-                              >
-                                Edit
-                              </button>
+                              {status === "dipindahkan" ? (
+                                <button
+                                  onClick={() =>
+                                    navigate(
+                                      `/vokasi/perpindahan-pkl?tab=riwayat&siswa=${encodeURIComponent(item.siswa_id)}`,
+                                    )
+                                  }
+                                  className="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 text-xs font-semibold"
+                                >
+                                  Riwayat
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() => handleEdit(item)}
+                                  className="px-3 py-1.5 rounded-lg bg-yellow-50 text-yellow-600 hover:bg-yellow-100 text-xs font-semibold"
+                                >
+                                  Edit
+                                </button>
+                              )}
+
+                              {status === "aktif" && (
+                                <button
+                                  onClick={() =>
+                                    navigate(`/vokasi/perpindahan-pkl?lokasi=${item.id}`)
+                                  }
+                                  className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold"
+                                >
+                                  Pindah
+                                </button>
+                              )}
 
                               <button
                                 onClick={() => handleDelete(item.id)}
-                                className="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 text-xs font-semibold"
+                                disabled={terkunciPindah}
+                                title={
+                                  terkunciPindah
+                                    ? "Tidak dapat dihapus karena sudah memiliki riwayat perpindahan"
+                                    : ""
+                                }
+                                className="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 text-xs font-semibold disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
                               >
                                 Hapus
                               </button>
                             </div>
                           </td>
                         </tr>
-                      ))
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
               </div>
+              {perpindahanList.length > 0 && (
+                <p className="mx-4 md:mx-6 mt-4 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                  Tombol Hapus dinonaktifkan untuk penempatan yang sudah memiliki
+                  riwayat perpindahan. Perbaikan data dilakukan melalui menu
+                  Perpindahan &amp; Riwayat Lokasi.
+                </p>
+              )}
               <TablePagination pagination={pgLokasi} label="lokasi" />
             </div>
           </>
