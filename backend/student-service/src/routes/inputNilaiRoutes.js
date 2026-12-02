@@ -22,6 +22,7 @@ router.put(
   extractIdentity,
   asyncHandler(nilai.simpanKonversiPerilaku),
 );
+router.get("/pengampu/:mapel_id/riwayat", extractIdentity, asyncHandler(nilai.riwayatNilai));
 router.get("/pengampu/:mapel_id/harian", extractIdentity, asyncHandler(nilai.daftarHarian));
 router.post("/pengampu/:mapel_id/harian", extractIdentity, asyncHandler(nilai.buatHarian));
 router.get("/harian/:id", extractIdentity, asyncHandler(nilai.detailHarian));
