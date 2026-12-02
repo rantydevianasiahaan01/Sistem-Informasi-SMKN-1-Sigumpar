@@ -32,8 +32,10 @@ Browser → api-gateway (nginx, host :8001)
 - Backend: Node.js + **Express 5**, PostgreSQL (`pg`/Sequelize, SQL mentah).
 - **Satu database PostgreSQL bersama** untuk semua service.
 - Autentikasi: login aplikasi sendiri, JWT RS256 (15 menit) + refresh token cookie
-  `httpOnly`. nginx memverifikasi token lalu meneruskan header **`X-User-Id`** dan
-  **`X-User-Role`** ke service. Detail: `docs/arsitektur.md`.
+  `httpOnly`. nginx memverifikasi token (auth_request) lalu meneruskan header
+  `Authorization` ke service. Service membaca identitas **dari token** lewat
+  middleware `extractIdentity` (`req.user.sub` = `users.id`, role di
+  `req.user.realm_access.roles`). Detail: `docs/arsitektur.md`.
 - `asset-service` belum dipakai (tidak ada di compose maupun nginx).
 
 Dokumen wajib baca sebelum mengubah kode: `docs/arsitektur.md`, `docs/database.md`,
@@ -82,8 +84,10 @@ bisnis.
   - gagal: `{ "success": false, "message": "pesan dalam Bahasa Indonesia" }`
   - Kode: 400 input tidak valid, 401 belum login, 403 role tidak berhak, 404 tidak ada,
     409 bentrok/duplikat, 500 error server (jangan bocorkan detail SQL).
-- Identitas & role pengguna diambil dari header **`X-User-Id`/`X-User-Role`** yang
-  diisi gateway. Setiap endpoint yang mengubah data **wajib** memeriksa role.
+- Identitas & role pengguna diambil **dari token** lewat middleware `extractIdentity`
+  (`req.user.sub` dan `req.user.realm_access.roles`), sama seperti kode yang sudah ada.
+  Header `X-User-Id`/`X-User-Role` dari gateway tidak dipakai. Setiap endpoint yang
+  mengubah data **wajib** memeriksa role.
 - Upload: ekstensi ditentukan dari **mimetype**, nama file `prefiks-<uuid>.<ext>`,
   batas ukuran sesuai desain (BK: 5 MB). Lihat `docs/penyimpanan-file.md`.
 

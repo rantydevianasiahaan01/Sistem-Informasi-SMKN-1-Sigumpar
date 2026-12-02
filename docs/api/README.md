@@ -19,7 +19,8 @@ sama-sama mengacu ke sini, jadi keduanya bisa dikerjakan paralel.
   yang sudah ada di service (mis. `/api/student/surat-panggilan`).
 - Nama field JSON: `snake_case`, sama dengan nama kolom di `database/v2/`.
 - Autentikasi: header `Authorization: Bearer <token>` (diurus `axiosInstance` di front end).
-  Gateway meneruskan `X-User-Id` dan `X-User-Role` ke service.
+  Service membaca identitas dari token itu (`extractIdentity`: `sub` = id user,
+  `realm_access.roles` = role); header `X-User-*` dari gateway tidak dipakai.
 - Format respons:
 
 ```json
