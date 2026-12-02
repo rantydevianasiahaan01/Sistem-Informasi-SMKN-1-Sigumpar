@@ -10,6 +10,7 @@ export const PERAN = [
   { nama: "tata-usaha", label: "Tata Usaha" },
   { nama: "pramuka", label: "Pembina Pramuka" },
   { nama: "vokasi", label: "Vokasi" },
+  { nama: "bk", label: "Guru BK" },
 ];
 
 const PETA = Object.fromEntries(PERAN.map((p) => [p.nama, p.label]));
@@ -31,4 +32,5 @@ export const WARNA_PERAN = {
   "tata-usaha": "bg-teal-100 text-teal-700",
   pramuka: "bg-green-100 text-green-700",
   vokasi: "bg-amber-100 text-amber-700",
+  bk: "bg-pink-100 text-pink-700",
 };
