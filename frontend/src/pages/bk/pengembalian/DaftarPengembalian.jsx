@@ -30,6 +30,8 @@ const labelJenis = (v) => JENIS_PENGEMBALIAN.find((j) => j.value === v)?.pendek 
 export default function DaftarPengembalian({ mode, versi = 0, onLihat, onCetak, onUbah, onTinjau, onRiwayat }) {
   const kepsek = mode === "kepsek";
   const [hasil, setHasil] = useState(null);
+  // Jumlah per status dari server (tidak terbatas 200 baris yang dimuat)
+  const [ringkasan, setRingkasan] = useState(null);
   const [periode, setPeriode] = useState(periodeBulanIni);
   const [kelas, setKelas] = useState("");
   const [status, setStatus] = useState(kepsek ? "diajukan" : "");
@@ -40,11 +42,16 @@ export default function DaftarPengembalian({ mode, versi = 0, onLihat, onCetak, 
     let aktif = true;
     bkApi
       .daftarPengembalian({ batas: 200 })
-      .then((res) => aktif && setHasil(res.data?.data || []))
+      .then((res) => {
+        if (!aktif) return;
+        setHasil(res.data?.data || []);
+        setRingkasan(res.data?.ringkasan || null);
+      })
       .catch((err) => {
         if (!aktif) return;
         toast.error(pesanError(err, "Gagal memuat data pengembalian"));
         setHasil([]);
+        setRingkasan(null);
       });
     return () => {
       aktif = false;
@@ -77,6 +84,10 @@ export default function DaftarPengembalian({ mode, versi = 0, onLihat, onCetak, 
   const pg = usePagination(tampil, UKURAN_HALAMAN);
 
   const labelStatus = (s) => (kepsek && s === "diajukan" ? "Menunggu Persetujuan" : labelDari(STATUS_PENGEMBALIAN, s));
+  // Kartu "Menunggu Persetujuan" Kepala Sekolah memakai ringkasan.diajukan dari server,
+  // supaya semua pengajuan yang menunggu terhitung. Kartu lain mengikuti filter halaman.
+  const jumlahStatus = (s) =>
+    kepsek && s === "diajukan" && ringkasan ? ringkasan.diajukan : dasar.filter((p) => p.status === s).length;
 
   return (
     <div className="space-y-5">
@@ -86,7 +97,7 @@ export default function DaftarPengembalian({ mode, versi = 0, onLihat, onCetak, 
           <KartuFilter
             key={s.value}
             label={labelStatus(s.value)}
-            jumlah={dasar.filter((p) => p.status === s.value).length}
+            jumlah={jumlahStatus(s.value)}
             aktif={status === s.value}
             onKlik={() => setStatus(s.value)}
           />
