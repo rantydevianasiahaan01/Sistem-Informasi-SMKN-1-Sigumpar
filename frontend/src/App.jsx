@@ -536,6 +536,30 @@ const App = () => {
                 </NavLink>
               </NavDropdown>
             )}
+
+            {/* Waka Sekolah dan Wali Kelas: lihat data BK saja (Sprint 5, K-13).
+                Wali kelas hanya menerima data kelas perwaliannya dari API. */}
+            {!hasRole("bk") && (hasRole("waka-sekolah") || hasRole("wali-kelas")) && (
+              <NavDropdown
+                title="BK"
+                icon={<LifeBuoy size={15} />}
+                isOpen={openMenus["bk-lihat"]}
+                onClick={() => toggleMenu("bk-lihat")}
+              >
+                <NavLink to="/bk/pemanggilan/riwayat" className={subNavClass}>
+                  <Phone size={13} />
+                  <span>Riwayat Pemanggilan Orang Tua</span>
+                </NavLink>
+                <NavLink to="/bk/pendampingan/riwayat" className={subNavClass}>
+                  <Heart size={13} />
+                  <span>Riwayat Pendampingan &amp; Pembinaan</span>
+                </NavLink>
+                <NavLink to="/bk/pengembalian/riwayat" className={subNavClass}>
+                  <UserX size={13} />
+                  <span>Riwayat Pengembalian Siswa</span>
+                </NavLink>
+              </NavDropdown>
+            )}
           </nav>
 
           {/* User Footer */}
@@ -720,13 +744,17 @@ const App = () => {
               <Route path="/kepsek/persetujuan-pengembalian/:id" element={<TinjauPengembalianPage />} />
             </Route>
 
-            {/* BK */}
+            {/* BK: form pencatatan hanya Guru BK (K-13) */}
             <Route element={<RuteBerperan peran={["bk"]} />}>
               <Route path="/bk/pemanggilan" element={<PemanggilanPage />} />
-              <Route path="/bk/pemanggilan/riwayat" element={<RiwayatPemanggilanPage />} />
               <Route path="/bk/pendampingan" element={<PendampinganPage />} />
-              <Route path="/bk/pendampingan/riwayat" element={<RiwayatPendampinganPage />} />
               <Route path="/bk/pengembalian" element={<PengembalianPage />} />
+            </Route>
+
+            {/* BK: halaman riwayat juga bisa dilihat Waka dan Wali Kelas (read-only) */}
+            <Route element={<RuteBerperan peran={["bk", "waka-sekolah", "wali-kelas"]} />}>
+              <Route path="/bk/pemanggilan/riwayat" element={<RiwayatPemanggilanPage />} />
+              <Route path="/bk/pendampingan/riwayat" element={<RiwayatPendampinganPage />} />
               <Route path="/bk/pengembalian/riwayat" element={<RiwayatPengembalianPage />} />
             </Route>
 

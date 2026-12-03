@@ -21,6 +21,8 @@ const UKURAN_HALAMAN = 6;
 export default function RiwayatPemanggilanPage() {
   const navigate = useNavigate();
   // K-13: pencatatan BK hanya oleh Guru BK
+  // K-13: hanya Guru BK yang membuat, mengubah, dan mencetak surat.
+  // Waka dan Wali Kelas membuka halaman ini untuk melihat saja (Sprint 5).
   const bolehUbah = hasRole("bk");
 
   const [periode, setPeriode] = useState(periodeBulanIni);
@@ -219,9 +221,11 @@ export default function RiwayatPemanggilanPage() {
                         <button type="button" className={kelasTombolIkon} onClick={() => setDetailId(p.id)} title="Lihat detail" aria-label="Lihat detail">
                           <Eye className="w-4 h-4" />
                         </button>
-                        <button type="button" className={kelasTombolIkon} onClick={() => setSuratId(p.id)} title="Cetak surat" aria-label="Cetak surat">
-                          <Printer className="w-4 h-4" />
-                        </button>
+                        {bolehUbah && (
+                          <button type="button" className={kelasTombolIkon} onClick={() => setSuratId(p.id)} title="Cetak surat" aria-label="Cetak surat">
+                            <Printer className="w-4 h-4" />
+                          </button>
+                        )}
                         <button type="button" className={kelasTombolIkon} onClick={() => setDetailId(p.id)} title="Riwayat surat dan lampiran" aria-label="Riwayat surat dan lampiran">
                           <History className="w-4 h-4" />
                         </button>
