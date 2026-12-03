@@ -1,8 +1,24 @@
 const pool = require('../config/db');
 
+// K-16: siswa yang dikembalikan permanen (disetujui Kepala Sekolah) berstatus
+// "dikembalikan" di rombel tahun ajaran aktif. Datanya tetap ada; hanya
+// disembunyikan dari daftar siswa AKTIF bila pemanggil meminta `aktif=true`
+// (absensi, input nilai). Tanpa parameter itu, perilaku lama tidak berubah
+// (Data Siswa Tata Usaha, rekap, laporan tetap memuat siswa tersebut).
+const SYARAT_BUKAN_DIKEMBALIKAN = `
+  NOT EXISTS (
+    SELECT 1
+    FROM siswa_kelas_tahun_ajaran x
+    JOIN kelas_tahun_ajaran kx ON kx.id = x.kelas_tahun_ajaran_id
+    JOIN tahun_ajaran tx ON tx.id = kx.tahun_ajaran_id AND tx.is_active = TRUE
+    WHERE x.siswa_id = s.id AND x.status = 'dikembalikan'
+  )
+`;
+
 exports.getAllSiswa = async (req, res) => {
   try {
     const { kelas_id, tahun_ajaran_id } = req.query;
+    const hanyaAktif = String(req.query.aktif || '').toLowerCase() === 'true';
     const params = [];
     let query;
 
@@ -26,6 +42,8 @@ exports.getAllSiswa = async (req, res) => {
       query = `SELECT s.*, k.nama_kelas FROM siswa s LEFT JOIN kelas k ON s.kelas_id = k.id WHERE 1=1`;
       if (kelas_id) { query += ` AND s.kelas_id = $1`; params.push(kelas_id); }
     }
+
+    if (hanyaAktif) query += ` AND ${SYARAT_BUKAN_DIKEMBALIKAN}`;
 
     query += ` ORDER BY s.nama_lengkap ASC`;
     const result = await pool.query(query, params);
