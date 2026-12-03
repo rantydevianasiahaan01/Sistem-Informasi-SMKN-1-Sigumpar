@@ -80,8 +80,6 @@ Tata Usaha. Akun admin awal dari `.env` memegang **semua role** dan dipakai untu
 menentukan siapa saja yang memegang Tata Usaha (lihat `docs/arsitektur.md`). Akun baru
 wajib ganti password saat login pertama. Akun demo satu per role hanya untuk laptop
 pengembang (`SEED_DEMO=true`), tidak di server sekolah.
-*Riwayat:* aturan "1 akun = 1 role tanpa pengecualian" (2 Des 2026) dibatalkan setelah
-klien mengonfirmasi bahwa satu guru bisa memegang beberapa hak akses.
 
 **K-31 · Nov 2026 · Berlaku · Klien/Tim**
 **Jadwal upacara** hanya bisa dikelola oleh **Tata Usaha**; role lain hanya melihat.
@@ -104,13 +102,3 @@ kebutuhan, ketergantungan, risiko). API PKL dilanjutkan di Sprint 5.
 **K-43 · 26 Nov 2026 · Berlaku · PM**
 Tidak ada push langsung ke `main`. Semua perubahan lewat Pull Request; **hanya PM yang
 melakukan merge**. Dilarang `git push --force`. Lihat `CONTRIBUTING.md`.
-
----
-
-## Belum diputuskan (jangan diasumsikan; tanyakan ke System Analyst/PM)
-
-| ID | Pertanyaan | Menunggu |
-|---|---|---|
-| T-01 | Format penomoran surat BK | Konfirmasi SMKN 1 Sigumpar |
-| T-02 | Bobot komponen nilai PKL | Konfirmasi SMKN 1 Sigumpar |
-| T-03 | Batas nilai untuk predikat PKL | Konfirmasi SMKN 1 Sigumpar |
