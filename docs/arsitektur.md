@@ -75,10 +75,16 @@ token sendiri tanpa perlu memanggil auth-service tiap request.
 
 ## Role
 
-Tujuh peran, disimpan di tabel `roles` milik auth-service:
+Delapan peran, disimpan di tabel `roles` milik auth-service:
 
 `kepala-sekolah`, `waka-sekolah`, `tata-usaha`, `wali-kelas`, `guru-mapel`,
-`pramuka`, `vokasi`.
+`pramuka`, `vokasi`, `bk` (Guru BK, sejak Sprint 4).
+
+**1 akun = 1 peran (K-30), tanpa pengecualian.** `POST /api/auth/users` dan
+`PATCH /api/auth/users/:id` menolak (400) permintaan dengan lebih dari satu
+peran, dan halaman Data Guru hanya menyediakan satu pilihan hak akses. Akun
+lama yang masih memegang beberapa peran dirapikan dengan memilih satu peran di
+halaman itu.
 
 Frontend menggating menu dan route dengan `hasRole()` di `frontend/src/App.jsx`.
 
@@ -96,11 +102,16 @@ sehingga halaman login langsung meminta password baru sebelum melanjutkan.
 Akun administrator pertama dibuat otomatis dari `ADMIN_AWAL_USERNAME` dan
 `ADMIN_AWAL_PASSWORD` di `.env`, hanya ketika tabel `users` masih kosong.
 
-Akun itu — dan **hanya** akun itu — memegang ketujuh peran sekaligus, supaya
-bisa membuka setiap menu saat menyiapkan sistem atau menelusuri masalah. Akun
-lain tetap satu peran seperti biasa. Kelengkapan peran admin dipasang ulang
-setiap auth-service start, jadi peran yang baru ditambahkan ke daftar otomatis
-ikut terpasang dan akun admin tidak bisa tertinggal dengan hak yang berkurang.
+Akun itu hanya memegang peran `tata-usaha`, sama seperti akun lain yang satu
+peran, supaya tidak ada satu akun pun yang bisa, misalnya, mengajukan sekaligus
+menyetujui pengembalian siswa (K-14). Setiap auth-service start, peran lain yang
+masih menempel di akun admin (dari versi sebelumnya) dicabut dan dicatat di
+`audit_log` (`batasi_peran_admin`).
+
+Untuk mencoba menu peran lain di laptop pengembang, isi `SEED_DEMO=true` dan
+`SEED_DEMO_PASSWORD` (minimal 8 karakter): auth-service membuat satu akun demo
+per peran (`kepsek.demo`, `bk.demo`, `vokasi.demo`, dan seterusnya). Jangan
+aktifkan `SEED_DEMO` di server sekolah.
 
 Sebagai pengamannya, peran dan status aktif akun admin tidak bisa diubah lewat
 `PATCH /api/auth/users/:id` — salah klik di sana bisa mengunci semua orang di

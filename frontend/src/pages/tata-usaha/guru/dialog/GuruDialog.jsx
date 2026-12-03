@@ -6,8 +6,11 @@ import Button from "../../../../components/ui/Button";
 import Input from "../../../../components/ui/Input";
 import toast from "react-hot-toast";
 
-// roles jamak: satu guru bisa sekaligus wali kelas dan pembina pramuka
-const AKUN_KOSONG = { buat: true, username: "", password: "", roles: ["guru-mapel"] };
+// 1 akun = 1 hak akses (K-30). `roles` tetap berupa array berisi satu nama
+// peran karena itu bentuk yang diterima API. `rolesLama` diisi bila akun yang
+// diedit masih memegang beberapa peran dari aturan lama.
+const AKUN_KOSONG = { buat: true, username: "", password: "", roles: ["guru-mapel"], rolesLama: [] };
+const labelPeran = (nama) => PERAN.find((p) => p.nama === nama)?.label || nama;
 
 const GuruDialog = ({ isOpen, onClose, onSuccess, selectedGuru, akunGuru }) => {
   const [formData, setFormData] = useState({
@@ -42,7 +45,9 @@ const GuruDialog = ({ isOpen, onClose, onSuccess, selectedGuru, akunGuru }) => {
               buat: false,
               username: akunGuru.username,
               password: "",
-              roles: akunGuru.roles || [],
+              // Akun lama dengan beberapa peran harus memilih satu dulu.
+              roles: (akunGuru.roles || []).length === 1 ? akunGuru.roles : [],
+              rolesLama: (akunGuru.roles || []).length > 1 ? akunGuru.roles : [],
             }
           : AKUN_KOSONG,
       );
@@ -245,8 +250,14 @@ const GuruDialog = ({ isOpen, onClose, onSuccess, selectedGuru, akunGuru }) => {
                       </legend>
                       <p className="text-xs text-gray-500 mb-2">
                         Menentukan menu apa saja yang terlihat setelah guru masuk.
-                        Boleh dipilih lebih dari satu.
+                        Satu akun hanya untuk satu hak akses.
                       </p>
+                      {akun.rolesLama.length > 0 && (
+                        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2">
+                          Akun ini masih memegang {akun.rolesLama.length} hak akses dari aturan lama
+                          ({akun.rolesLama.map(labelPeran).join(", ")}). Pilih satu hak akses yang dipakai.
+                        </p>
+                      )}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                         {PERAN.map((h) => (
                           <label
@@ -254,17 +265,11 @@ const GuruDialog = ({ isOpen, onClose, onSuccess, selectedGuru, akunGuru }) => {
                             className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm cursor-pointer hover:bg-gray-50"
                           >
                             <input
-                              type="checkbox"
-                              checked={akun.roles.includes(h.nama)}
-                              onChange={(e) =>
-                                setAkun({
-                                  ...akun,
-                                  roles: e.target.checked
-                                    ? [...akun.roles, h.nama]
-                                    : akun.roles.filter((r) => r !== h.nama),
-                                })
-                              }
-                              className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                              type="radio"
+                              name="hak-akses"
+                              checked={akun.roles[0] === h.nama}
+                              onChange={() => setAkun({ ...akun, roles: [h.nama] })}
+                              className="h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-500"
                             />
                             <span className="text-gray-700">{h.label}</span>
                           </label>
@@ -272,7 +277,7 @@ const GuruDialog = ({ isOpen, onClose, onSuccess, selectedGuru, akunGuru }) => {
                       </div>
                       {akun.roles.length === 0 && (
                         <p className="text-xs text-red-600 pt-1">
-                          Pilih minimal satu hak akses.
+                          Pilih satu hak akses.
                         </p>
                       )}
                     </fieldset>

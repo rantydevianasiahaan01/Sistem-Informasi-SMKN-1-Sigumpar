@@ -75,6 +75,9 @@ const bacaPeran = (body) => {
   return [...new Set(mentah.map((r) => String(r).trim()).filter(Boolean))];
 };
 
+const PESAN_SATU_PERAN =
+  "Satu akun hanya boleh memiliki satu hak akses (K-30). Pilih salah satu.";
+
 /** Menerjemahkan nama peran ke id, dan menolak yang tidak dikenal. */
 const idPeran = async (klien, daftar) => {
   const { rows } = await klien.query(
@@ -363,6 +366,11 @@ const buatUser = async (req, res, next) => {
       return next(createError(400, "Password minimal 8 karakter"));
     }
 
+    // 1 akun = 1 role (K-30), tanpa pengecualian.
+    if (roles.length > 1) {
+      return next(createError(400, PESAN_SATU_PERAN));
+    }
+
     const idPeranBaru = await idPeran(klien, roles);
 
     await klien.query("BEGIN");
@@ -417,6 +425,12 @@ const ubahUser = async (req, res, next) => {
     const iniAdmin =
       sasaran.length > 0 &&
       sasaran[0].username.toLowerCase() === namaAdmin().toLowerCase();
+
+    // 1 akun = 1 role (K-30): perubahan peran harus tepat satu. Tanpa `roles`
+    // berarti peran tidak diubah.
+    if (roles.length > 1) {
+      return next(createError(400, PESAN_SATU_PERAN));
+    }
 
     if (iniAdmin && (roles.length > 0 || is_aktif === false)) {
       return next(
