@@ -75,10 +75,13 @@ token sendiri tanpa perlu memanggil auth-service tiap request.
 
 ## Role
 
-Tujuh peran, disimpan di tabel `roles` milik auth-service:
+Delapan peran, disimpan di tabel `roles` milik auth-service:
 
 `kepala-sekolah`, `waka-sekolah`, `tata-usaha`, `wali-kelas`, `guru-mapel`,
-`pramuka`, `vokasi`.
+`pramuka`, `vokasi`, `bk` (Guru BK, sejak Sprint 4).
+
+Satu akun boleh memegang lebih dari satu peran (K-30). Tata usaha memilih hak
+aksesnya di halaman Data Guru, misalnya Guru Mapel sekaligus Wali Kelas.
 
 Frontend menggating menu dan route dengan `hasRole()` di `frontend/src/App.jsx`.
 
@@ -96,11 +99,16 @@ sehingga halaman login langsung meminta password baru sebelum melanjutkan.
 Akun administrator pertama dibuat otomatis dari `ADMIN_AWAL_USERNAME` dan
 `ADMIN_AWAL_PASSWORD` di `.env`, hanya ketika tabel `users` masih kosong.
 
-Akun itu — dan **hanya** akun itu — memegang ketujuh peran sekaligus, supaya
-bisa membuka setiap menu saat menyiapkan sistem atau menelusuri masalah. Akun
-lain tetap satu peran seperti biasa. Kelengkapan peran admin dipasang ulang
-setiap auth-service start, jadi peran yang baru ditambahkan ke daftar otomatis
-ikut terpasang dan akun admin tidak bisa tertinggal dengan hak yang berkurang.
+Akun itu memegang **semua** peran sekaligus, supaya bisa membuka setiap menu
+saat menyiapkan sistem atau menelusuri masalah, dan menentukan siapa saja yang
+memegang Tata Usaha. Kelengkapan peran admin dipasang ulang setiap auth-service
+start, jadi peran yang baru ditambahkan ke daftar otomatis ikut terpasang dan
+akun admin tidak bisa tertinggal dengan hak yang berkurang.
+
+Untuk mencoba menu tiap peran secara terpisah di laptop pengembang, isi
+`SEED_DEMO=true` dan `SEED_DEMO_PASSWORD` (minimal 8 karakter): auth-service
+membuat satu akun demo per peran (`kepsek.demo`, `bk.demo`, `vokasi.demo`, dan
+seterusnya). Jangan aktifkan `SEED_DEMO` di server sekolah.
 
 Sebagai pengamannya, peran dan status aktif akun admin tidak bisa diubah lewat
 `PATCH /api/auth/users/:id` — salah klik di sana bisa mengunci semua orang di
