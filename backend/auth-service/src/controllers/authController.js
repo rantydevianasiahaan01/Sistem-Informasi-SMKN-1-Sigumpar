@@ -404,11 +404,10 @@ const ubahUser = async (req, res, next) => {
   const klien = await pool.connect();
 
   try {
-    // Akun administrator adalah akun Tata Usaha awal (hanya role tata-usaha,
-    // K-30) dan satu-satunya jalan masuk kalau akun tata usaha lain
-    // bermasalah. Perannya tidak boleh diubah dan akunnya tidak boleh
-    // dinonaktifkan lewat antarmuka — salah klik di sini mengunci semua orang
-    // di luar sistem.
+    // Akun administrator memegang seluruh peran dan merupakan satu-satunya
+    // jalan masuk kalau akun tata usaha lain bermasalah. Perannya tidak boleh
+    // diubah dan akunnya tidak boleh dinonaktifkan lewat antarmuka — salah
+    // klik di sini mengunci semua orang di luar sistem.
     const { rows: sasaran } = await klien.query(
       "SELECT username FROM users WHERE id = $1",
       [id],
@@ -422,7 +421,7 @@ const ubahUser = async (req, res, next) => {
       return next(
         createError(
           403,
-          "Peran dan status akun administrator tidak bisa diubah. Akun ini adalah akun Tata Usaha awal.",
+          "Peran dan status akun administrator tidak bisa diubah. Akun ini sengaja memegang seluruh hak akses.",
         ),
       );
     }

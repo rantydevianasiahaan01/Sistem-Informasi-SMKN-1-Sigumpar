@@ -72,11 +72,16 @@ perpindahan bersifat **permanen** (tidak bisa diubah/dihapus).
 
 ## Akun & Hak Akses
 
-**K-30 · Nov 2026 · Berlaku · Klien/Tim**
-Akun dibuat **oleh Tata Usaha** (halaman Data Guru). Satu akun = satu role; guru yang
-memegang dua jabatan (mis. Guru Mapel + Wali Kelas) dibuatkan dua akun. Pengecualian:
-akun admin awal dari `.env` (lihat `docs/arsitektur.md`). Akun baru wajib ganti password
-saat login pertama.
+**K-30 · Nov 2026, diperbarui 3 Des 2026 · Berlaku · Klien/Tim**
+Akun dibuat **oleh Tata Usaha** (halaman Data Guru). Satu akun **boleh memegang lebih
+dari satu role**, sesuai sistem Tata Usaha yang sudah berjalan: guru yang memegang dua
+jabatan (mis. Guru Mapel + Wali Kelas) cukup satu akun dengan dua hak akses, dipilih oleh
+Tata Usaha. Akun admin awal dari `.env` memegang **semua role** dan dipakai untuk
+menentukan siapa saja yang memegang Tata Usaha (lihat `docs/arsitektur.md`). Akun baru
+wajib ganti password saat login pertama. Akun demo satu per role hanya untuk laptop
+pengembang (`SEED_DEMO=true`), tidak di server sekolah.
+*Riwayat:* aturan "1 akun = 1 role tanpa pengecualian" (2 Des 2026) dibatalkan setelah
+klien mengonfirmasi bahwa satu guru bisa memegang beberapa hak akses.
 
 **K-31 · Nov 2026 · Berlaku · Klien/Tim**
 **Jadwal upacara** hanya bisa dikelola oleh **Tata Usaha**; role lain hanya melihat.
