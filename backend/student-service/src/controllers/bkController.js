@@ -1153,6 +1153,9 @@ exports.ubahPengembalian = async (req, res) => {
  * POST /api/student/bk/pengembalian/:id/keputusan
  * Body: { keputusan: "disetujui" | "ditolak", catatan_keputusan }
  * Hanya kepala sekolah. Penolakan wajib disertai catatan.
+ * Akun yang mengajukan tidak boleh memutuskan pengajuannya sendiri (403),
+ * karena satu akun boleh memegang role Guru BK dan Kepala Sekolah sekaligus
+ * (misalnya akun admin awal, K-30).
  * Permanen + disetujui: status siswa di rombel tahun ajaran aktif berubah
  * dari "aktif" menjadi "dikembalikan", dalam transaksi yang sama.
  */
@@ -1170,11 +1173,14 @@ exports.putuskanPengembalian = async (req, res) => {
   await dalamTransaksi(async (klien) => {
     // Kunci baris supaya keputusan tidak diambil dua kali bersamaan.
     const { rows: kunci } = await klien.query(
-      "SELECT status, jenis, siswa_id FROM pengembalian_siswa WHERE id = $1 FOR UPDATE",
+      "SELECT status, jenis, siswa_id, diajukan_oleh FROM pengembalian_siswa WHERE id = $1 FOR UPDATE",
       [id],
     );
     if (kunci.length === 0) throw createError(404, "Pengembalian tidak ditemukan");
     const lama = kunci[0];
+    if (lama.diajukan_oleh && String(lama.diajukan_oleh).toLowerCase() === String(konteks.userId).toLowerCase()) {
+      throw createError(403, "Pengajuan tidak dapat diputuskan oleh akun yang mengajukannya");
+    }
     if (lama.status !== "diajukan") {
       throw createError(409, `Pengajuan ini sudah ${lama.status}`);
     }

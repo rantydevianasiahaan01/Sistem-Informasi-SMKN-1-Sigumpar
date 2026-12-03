@@ -68,7 +68,8 @@ const pool = require("../src/config/db");
 const satu = async (sql, params) => (await pool.query(sql, params)).rows[0];
 
 /** Token uji untuk satu akun dan satu role. */
-const token = (sub, role) => jwt.sign({ sub, realm_access: { roles: [role] } }, KUNCI_UJI);
+// Satu akun boleh memegang lebih dari satu role: token(id, "bk", "kepala-sekolah").
+const token = (sub, ...roles) => jwt.sign({ sub, realm_access: { roles } }, KUNCI_UJI);
 
 /** Pemanggil HTTP untuk satu awalan API, mis. "/api/student/bk". */
 const pemanggil = (awalan) => async (method, p, tok, body) => {

@@ -951,6 +951,8 @@ paths:
         wajib `catatan_keputusan`. Keputusan dicatat ke audit log (siapa, kapan).
         Pengembalian **permanen** yang disetujui mengubah status siswa di rombel
         tahun ajaran aktif menjadi `dikembalikan`; yang sementara tidak.
+        Akun yang mengajukan tidak boleh memutuskan pengajuannya sendiri (403),
+        walaupun akun itu juga memegang role `kepala-sekolah`.
       x-roles: [kepala-sekolah]
       requestBody:
         required: true
@@ -976,7 +978,12 @@ paths:
                       data: { $ref: '#/components/schemas/Pengembalian' }
         '400': { $ref: '#/components/responses/InputTidakValid' }
         '401': { $ref: '#/components/responses/BelumLogin' }
-        '403': { $ref: '#/components/responses/TidakBerhak' }
+        '403':
+          description: Bukan kepala sekolah, atau akun ini yang mengajukan pengembalian
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Gagal' }
+              example: { success: false, message: Pengajuan tidak dapat diputuskan oleh akun yang mengajukannya }
         '404': { $ref: '#/components/responses/TidakDitemukan' }
         '409':
           description: Sudah diputuskan
