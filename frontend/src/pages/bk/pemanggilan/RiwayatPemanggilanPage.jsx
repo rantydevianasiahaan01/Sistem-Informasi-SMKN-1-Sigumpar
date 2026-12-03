@@ -10,7 +10,7 @@ import ModalSurat from "../ModalSurat";
 import DetailPemanggilan from "./DetailPemanggilan";
 import { KartuFilter, KepalaHalaman, LencanaStatus, Paginasi, SelSiswaOrtu } from "../Komponen";
 import { kelasKartu, kelasLabel, kelasMasukan, kelasTombolIkon, kelasTombolUtama } from "../gaya";
-import { labelDari, labelKategori, periodeBulanIni, STATUS_PANGGILAN, tanggalPendek } from "../konstanta";
+import { hitungKartuStatus, labelDari, labelKategori, periodeBulanIni, STATUS_PANGGILAN, tanggalPendek } from "../konstanta";
 
 const UKURAN_HALAMAN = 6;
 
@@ -26,7 +26,7 @@ export default function RiwayatPemanggilanPage() {
   const [periode, setPeriode] = useState(periodeBulanIni);
   const [versi, setVersi] = useState(0);
   const kunci = `${periode.dari}|${periode.sampai}|${versi}`;
-  const [hasil, setHasil] = useState({ kunci: null, data: [] });
+  const [hasil, setHasil] = useState({ kunci: null, data: [], ringkasan: null });
   const memuat = hasil.kunci !== kunci;
 
   const [kelas, setKelas] = useState("");
@@ -40,11 +40,14 @@ export default function RiwayatPemanggilanPage() {
     let aktif = true;
     bkApi
       .daftarPemanggilan({ dari: periode.dari || undefined, sampai: periode.sampai || undefined, batas: 200 })
-      .then((res) => aktif && setHasil({ kunci, data: res.data?.data || [] }))
+      .then(
+        (res) =>
+          aktif && setHasil({ kunci, data: res.data?.data || [], ringkasan: res.data?.ringkasan || null }),
+      )
       .catch((err) => {
         if (!aktif) return;
         toast.error(pesanError(err, "Gagal memuat riwayat pemanggilan"));
-        setHasil({ kunci, data: [] });
+        setHasil({ kunci, data: [], ringkasan: null });
       });
     return () => {
       aktif = false;
@@ -69,13 +72,13 @@ export default function RiwayatPemanggilanPage() {
     );
   }, [hasil.data, kelas, cari]);
 
-  const hitung = useMemo(() => {
-    const h = { "": dasar.length };
-    STATUS_PANGGILAN.forEach((s) => {
-      h[s.value] = dasar.filter((p) => p.status === s.value).length;
-    });
-    return h;
-  }, [dasar]);
+  // Kartu status memakai ringkasan server (periode sama dengan server). Bila kelas
+  // atau pencarian dipakai, angka dihitung dari baris supaya cocok dengan tabel.
+  const saringanPeramban = Boolean(kelas || cari.trim());
+  const hitung = useMemo(
+    () => hitungKartuStatus(STATUS_PANGGILAN, dasar, hasil.ringkasan, () => !saringanPeramban),
+    [dasar, hasil.ringkasan, saringanPeramban],
+  );
 
   const tampil = useMemo(() => {
     const list = status ? dasar.filter((p) => p.status === status) : [...dasar];

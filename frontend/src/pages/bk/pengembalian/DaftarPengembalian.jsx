@@ -7,6 +7,7 @@ import PageLoading from "../../../components/common/PageLoading";
 import { KartuFilter, LencanaStatus, Paginasi, SelSiswaOrtu } from "../Komponen";
 import { kelasKartu, kelasLabel, kelasMasukan, kelasTombolIkon, kelasTombolUtama } from "../gaya";
 import {
+  hitungKartuStatus,
   JENIS_PENGEMBALIAN,
   labelDari,
   periodeBulanIni,
@@ -84,20 +85,32 @@ export default function DaftarPengembalian({ mode, versi = 0, onLihat, onCetak, 
   const pg = usePagination(tampil, UKURAN_HALAMAN);
 
   const labelStatus = (s) => (kepsek && s === "diajukan" ? "Menunggu Persetujuan" : labelDari(STATUS_PENGEMBALIAN, s));
-  // Kartu "Menunggu Persetujuan" Kepala Sekolah memakai ringkasan.diajukan dari server,
-  // supaya semua pengajuan yang menunggu terhitung. Kartu lain mengikuti filter halaman.
-  const jumlahStatus = (s) =>
-    kepsek && s === "diajukan" && ringkasan ? ringkasan.diajukan : dasar.filter((p) => p.status === s).length;
+  // Angka kartu dari ringkasan server bila saringan halaman sama dengan server.
+  // - "Diajukan" selalu tampil tanpa melihat periode, jadi cukup tanpa kelas/pencarian.
+  // - Status lain juga butuh periode kosong, karena API pengembalian belum punya
+  //   filter periode (periode disaring di peramban).
+  const saringanPeramban = Boolean(kelas || cari.trim());
+  const adaPeriode = Boolean(periode.dari || periode.sampai);
+  const hitung = useMemo(
+    () =>
+      hitungKartuStatus(
+        STATUS_PENGEMBALIAN,
+        dasar,
+        ringkasan,
+        (s) => !saringanPeramban && (s === "diajukan" || !adaPeriode),
+      ),
+    [dasar, ringkasan, saringanPeramban, adaPeriode],
+  );
 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <KartuFilter label="Semua" jumlah={dasar.length} aktif={status === ""} onKlik={() => setStatus("")} />
+        <KartuFilter label="Semua" jumlah={hitung[""]} aktif={status === ""} onKlik={() => setStatus("")} />
         {STATUS_PENGEMBALIAN.map((s) => (
           <KartuFilter
             key={s.value}
             label={labelStatus(s.value)}
-            jumlah={jumlahStatus(s.value)}
+            jumlah={hitung[s.value]}
             aktif={status === s.value}
             onKlik={() => setStatus(s.value)}
           />
