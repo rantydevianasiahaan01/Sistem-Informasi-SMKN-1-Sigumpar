@@ -142,6 +142,7 @@ describe("API BK", () => {
     d.pm = pm.body.data.id;
 
     assert.equal((await kirim("POST", "/pemanggilan", T.BK, pemanggilanBaru({ orang_tua_id: d.ibuL }))).status, 400, "orang tua milik siswa lain");
+    assert.equal((await kirim("POST", "/pemanggilan", T.BK, pemanggilanBaru({ nomor_surat: "N".repeat(61) }))).status, 400, "nomor surat lebih dari 60 karakter");
     assert.equal((await kirim("POST", "/pemanggilan", T.KEPSEK, pemanggilanBaru())).status, 403);
     assert.equal((await kirim("POST", "/pemanggilan", T.WALI, pemanggilanBaru({ kategori: "akademik" }))).status, 403, "K-13 wali untuk kelasnya");
     assert.equal((await kirim("POST", "/pemanggilan", T.WALI, pemanggilanBaru({ siswa_id: d.l, orang_tua_id: null }))).status, 403, "K-13 wali untuk kelas lain");
@@ -211,6 +212,10 @@ describe("API BK", () => {
     assert.equal((await kirim("GET", `/surat/pratinjau?pendampingan_id=${d.pd}`, T.WALI)).status, 403);
     assert.equal((await kirim("POST", "/surat", T.KEPSEK, { pemanggilan_id: d.pm, tanggal_surat: "2026-12-01" })).status, 403);
     assert.equal((await kirim("POST", "/surat", T.WALI, { pemanggilan_id: d.pm, tanggal_surat: "2026-11-27" })).status, 403);
+
+    assert.equal((await kirim("POST", "/surat", T.BK, { pemanggilan_id: d.pm, tanggal_surat: "2026-11-27", nomor_surat: "N".repeat(61) })).status, 400, "nomor surat arsip juga maks 60");
+    const kolom = await satu("SELECT character_maximum_length AS n FROM information_schema.columns WHERE table_name = 'arsip_surat_bk' AND column_name = 'nomor_surat'");
+    assert.equal(kolom.n, 60, "kolom arsip_surat_bk.nomor_surat VARCHAR(60)");
 
     const nomor = `UJI-BK/${Date.now()}`;
     const ar = await kirim("POST", "/surat", T.BK, { pemanggilan_id: d.pm, tanggal_surat: "2026-11-27", nomor_surat: nomor });

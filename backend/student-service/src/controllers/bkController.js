@@ -51,6 +51,10 @@ const parseIdPositif = (nilai, nama) => {
   return id;
 };
 
+// Nomor surat diisi manual oleh Guru BK (T-01). Batasnya sama di semua tempat:
+// kolom database (VARCHAR(60)), validasi API ini, OpenAPI, dan maxLength form.
+const MAKS_NOMOR_SURAT = 60;
+
 const parseTeks = (nilai, nama, { wajib = false, maks = null } = {}) => {
   if (nilai === null || nilai === undefined || String(nilai).trim() === "") {
     if (wajib) throw createError(400, `${nama} wajib diisi`);
@@ -537,7 +541,7 @@ exports.buatPemanggilan = async (req, res) => {
   const data = {
     siswa_id: parseIdPositif(body.siswa_id, "siswa_id"),
     orang_tua_id: body.orang_tua_id ? parseIdPositif(body.orang_tua_id, "orang_tua_id") : null,
-    nomor_surat: parseTeks(body.nomor_surat, "nomor_surat", { maks: 60 }),
+    nomor_surat: parseTeks(body.nomor_surat, "nomor_surat", { maks: MAKS_NOMOR_SURAT }),
     tanggal_surat: parseTanggal(body.tanggal_surat, "tanggal_surat"),
     tanggal_panggilan: parseTanggal(body.tanggal_panggilan, "tanggal_panggilan", { wajib: true }),
     jam: parseJam(body.jam),
@@ -598,7 +602,7 @@ exports.ubahPemanggilan = async (req, res) => {
   if ("orang_tua_id" in body) {
     ubah.orang_tua_id = body.orang_tua_id ? parseIdPositif(body.orang_tua_id, "orang_tua_id") : null;
   }
-  if ("nomor_surat" in body) ubah.nomor_surat = parseTeks(body.nomor_surat, "nomor_surat", { maks: 60 });
+  if ("nomor_surat" in body) ubah.nomor_surat = parseTeks(body.nomor_surat, "nomor_surat", { maks: MAKS_NOMOR_SURAT });
   if ("tanggal_surat" in body) ubah.tanggal_surat = parseTanggal(body.tanggal_surat, "tanggal_surat");
   if ("tanggal_panggilan" in body) {
     ubah.tanggal_panggilan = parseTanggal(body.tanggal_panggilan, "tanggal_panggilan", { wajib: true });
@@ -1035,7 +1039,7 @@ exports.ajukanPengembalian = async (req, res) => {
   const data = {
     siswa_id: parseIdPositif(body.siswa_id, "siswa_id"),
     orang_tua_id: body.orang_tua_id ? parseIdPositif(body.orang_tua_id, "orang_tua_id") : null,
-    nomor_surat: parseTeks(body.nomor_surat, "nomor_surat", { maks: 60 }),
+    nomor_surat: parseTeks(body.nomor_surat, "nomor_surat", { maks: MAKS_NOMOR_SURAT }),
     tanggal_pengajuan: parseTanggal(body.tanggal_pengajuan, "tanggal_pengajuan") || hariIni(),
     jenis: parsePilihan(body.jenis, "jenis", JENIS_PENGEMBALIAN),
     tanggal_mulai: parseTanggal(body.tanggal_mulai, "tanggal_mulai"),
@@ -1102,7 +1106,7 @@ exports.ubahPengembalian = async (req, res) => {
   if ("orang_tua_id" in body) {
     ubah.orang_tua_id = body.orang_tua_id ? parseIdPositif(body.orang_tua_id, "orang_tua_id") : null;
   }
-  if ("nomor_surat" in body) ubah.nomor_surat = parseTeks(body.nomor_surat, "nomor_surat", { maks: 60 });
+  if ("nomor_surat" in body) ubah.nomor_surat = parseTeks(body.nomor_surat, "nomor_surat", { maks: MAKS_NOMOR_SURAT });
   if ("tanggal_pengajuan" in body) {
     ubah.tanggal_pengajuan = parseTanggal(body.tanggal_pengajuan, "tanggal_pengajuan", { wajib: true });
   }
@@ -1460,7 +1464,7 @@ exports.unduhLampiran = async (req, res) => {
 // ─── Surat BK dari template + arsip read-only (K-11, PB-08) ──────
 // Pratinjau hanya mengembalikan data pengisi template. Menerbitkan menyimpan
 // salinan data itu ke arsip_surat_bk, yang dijaga trigger read-only di
-// database. Format nomor surat menunggu konfirmasi sekolah (T-01).
+// database. Nomor surat diisi manual oleh Guru BK, tanpa penomoran otomatis (T-01).
 
 const NAMA_SEKOLAH = "SMK Negeri 1 Sigumpar";
 
@@ -1499,7 +1503,7 @@ const susunDataSurat = async (konteks, sumber) => {
     status: catatan.status,
     data: {
       jenis_surat: JENIS_SURAT_DARI_INDUK[kolom],
-      nomor_surat_usulan: null, // MENUNGGU KONFIRMASI (T-01)
+      nomor_surat_usulan: null, // T-01: tidak ada penomoran otomatis
       sekolah: { nama: NAMA_SEKOLAH },
       siswa: {
         siswa_id: catatan.siswa_id,
@@ -1558,7 +1562,7 @@ exports.terbitkanSurat = async (req, res) => {
   const konteks = await ambilKonteks(req);
   const body = req.body || {};
   const tanggalSurat = parseTanggal(body.tanggal_surat, "tanggal_surat", { wajib: true });
-  const nomorSurat = parseTeks(body.nomor_surat, "nomor_surat", { maks: 100 });
+  const nomorSurat = parseTeks(body.nomor_surat, "nomor_surat", { maks: MAKS_NOMOR_SURAT });
   const surat = await susunDataSurat(konteks, body);
 
   if (surat.kolom === "pengembalian_id" && !["disetujui", "selesai"].includes(surat.status)) {
