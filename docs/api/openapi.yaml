@@ -1108,8 +1108,8 @@ paths:
       description: |
         Isi tepat satu dari `pemanggilan_id`, `pendampingan_id`, `pengembalian_id`.
         Front end menyusun tampilan surat dari template dengan data ini.
-        **MENUNGGU KONFIRMASI (T-01):** format nomor surat belum ditetapkan sekolah;
-        `nomor_surat_usulan` selalu `null` sampai formatnya disepakati.
+        **T-01:** nomor surat diisi manual oleh Guru BK (tanpa penomoran otomatis),
+        jadi `nomor_surat_usulan` selalu `null`.
         Untuk `pengembalian_id`, pratinjau boleh dibuka sebelum disetujui (untuk
         lampiran pengajuan), tetapi surat baru bisa diterbitkan setelah disetujui.
       x-roles: [bk]
@@ -1165,8 +1165,8 @@ paths:
         bisa diubah atau dihapus (K-11).
         Surat pengembalian siswa (`pengembalian_id`) hanya bisa diterbitkan jika
         pengajuannya sudah **disetujui Kepala Sekolah** (K-14); jika belum, 409.
-        **MENUNGGU KONFIRMASI (T-01):** `nomor_surat` sementara diisi manual
-        (boleh kosong, tidak boleh kembar).
+        **T-01:** `nomor_surat` diisi manual oleh Guru BK (boleh kosong, tidak
+        boleh kembar, paling panjang 60 karakter).
       x-roles: [bk]
       requestBody:
         required: true
@@ -1180,7 +1180,7 @@ paths:
                 pendampingan_id: { type: integer }
                 pengembalian_id: { type: integer }
                 tanggal_surat: { type: string, format: date }
-                nomor_surat: { type: string, maxLength: 100, nullable: true }
+                nomor_surat: { type: string, maxLength: 60, nullable: true }
             example: { pemanggilan_id: 15, tanggal_surat: '2026-11-27', nomor_surat: null }
       responses:
         '201':
@@ -1675,7 +1675,7 @@ components:
       properties:
         siswa_id: { type: integer }
         orang_tua_id: { type: integer, nullable: true, description: Harus orang tua siswa yang sama }
-        nomor_surat: { type: string, maxLength: 60, nullable: true, description: 'MENUNGGU KONFIRMASI (T-01): diisi manual sementara' }
+        nomor_surat: { type: string, maxLength: 60, nullable: true, description: 'T-01: diisi manual oleh Guru BK' }
         tanggal_surat: { type: string, format: date, nullable: true }
         tanggal_panggilan: { type: string, format: date }
         jam: { type: string, example: '09:00', nullable: true, description: Format HH:MM }
@@ -1767,7 +1767,7 @@ components:
       properties:
         siswa_id: { type: integer }
         orang_tua_id: { type: integer, nullable: true }
-        nomor_surat: { type: string, maxLength: 60, nullable: true, description: 'MENUNGGU KONFIRMASI (T-01)' }
+        nomor_surat: { type: string, maxLength: 60, nullable: true, description: 'T-01: diisi manual oleh Guru BK' }
         tanggal_pengajuan: { type: string, format: date, description: Default hari ini }
         jenis: { type: string, enum: [sementara, permanen] }
         tanggal_mulai: { type: string, format: date, nullable: true }
@@ -1823,7 +1823,7 @@ components:
       description: Data yang dipakai mengisi template surat
       properties:
         jenis_surat: { $ref: '#/components/schemas/JenisSurat' }
-        nomor_surat_usulan: { type: string, nullable: true, description: 'MENUNGGU KONFIRMASI (T-01): selalu null untuk sementara' }
+        nomor_surat_usulan: { type: string, nullable: true, description: 'T-01: selalu null, nomor surat diisi manual' }
         sekolah:
           type: object
           properties:
