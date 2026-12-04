@@ -141,17 +141,28 @@ const ambilTahunAjaran = async (nilai, klien = pool) => {
  * Siswa aktif di kelas pada tahun ajaran itu. Untuk tahun ajaran aktif,
  * siswa.kelas_id juga dihitung, karena siswa yang ditambah lewat Data Siswa
  * belum tentu tercatat di siswa_kelas_tahun_ajaran.
+ *
+ * K-16: siswa yang dikembalikan permanen (status "dikembalikan" di rombel
+ * tahun ajaran itu) tidak ikut, walaupun siswa.kelas_id-nya masih kelas ini.
+ * Nilainya tetap tersimpan di nilai_siswa.
  */
 const SQL_SISWA_KELAS = (pKelas, pTa, pAktif) => `
   SELECT s.id
   FROM siswa s
-  WHERE (${pAktif} AND s.kelas_id = ${pKelas})
+  WHERE ((${pAktif} AND s.kelas_id = ${pKelas})
      OR s.id IN (
        SELECT skta.siswa_id
        FROM siswa_kelas_tahun_ajaran skta
        JOIN kelas_tahun_ajaran kta ON kta.id = skta.kelas_tahun_ajaran_id
        WHERE kta.kelas_id = ${pKelas} AND kta.tahun_ajaran_id = ${pTa}
          AND skta.status = 'aktif'
+     ))
+    AND NOT EXISTS (
+       SELECT 1
+       FROM siswa_kelas_tahun_ajaran skd
+       JOIN kelas_tahun_ajaran ktd ON ktd.id = skd.kelas_tahun_ajaran_id
+       WHERE skd.siswa_id = s.id AND ktd.tahun_ajaran_id = ${pTa}
+         AND skd.status = 'dikembalikan'
      )
 `;
 
