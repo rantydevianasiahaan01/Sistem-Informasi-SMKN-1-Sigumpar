@@ -67,9 +67,11 @@ export default function DetailPemanggilan({ id, onTutup, onCetak, onUbah, bolehU
             <button type="button" onClick={onTutup} className={kelasTombolGaris}>
               Tutup
             </button>
-            <button type="button" onClick={() => onCetak(d.id)} className={kelasTombolGaris}>
-              <Printer className="w-4 h-4" /> Cetak Surat
-            </button>
+            {bolehUbah && (
+              <button type="button" onClick={() => onCetak(d.id)} className={kelasTombolGaris}>
+                <Printer className="w-4 h-4" /> Cetak Surat
+              </button>
+            )}
             {bolehUbah && d.status !== "selesai" && (
               <button type="button" onClick={() => onUbah(d.id)} className={kelasTombolUtama}>
                 <Pencil className="w-4 h-4" /> Ubah

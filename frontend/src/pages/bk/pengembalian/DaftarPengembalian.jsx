@@ -27,9 +27,11 @@ const labelJenis = (v) => JENIS_PENGEMBALIAN.find((j) => j.value === v)?.pendek 
  *
  * mode "bk": aksi lihat, cetak (bila disetujui/selesai), ubah (bila diajukan)
  * mode "kepsek": tombol Tinjau untuk yang diajukan, lihat untuk yang lain
+ * mode "lihat": Waka dan Wali Kelas, hanya lihat detail dan riwayat aktivitas
  */
 export default function DaftarPengembalian({ mode, versi = 0, onLihat, onCetak, onUbah, onTinjau, onRiwayat }) {
   const kepsek = mode === "kepsek";
+  const modeBk = mode === "bk";
   const [hasil, setHasil] = useState(null);
   // Jumlah per status dari server (tidak terbatas 200 baris yang dimuat)
   const [ringkasan, setRingkasan] = useState(null);
@@ -224,7 +226,7 @@ export default function DaftarPengembalian({ mode, versi = 0, onLihat, onCetak, 
                             <button type="button" className={kelasTombolIkon} onClick={() => onLihat(p.id)} title="Lihat detail" aria-label="Lihat detail">
                               <Eye className="w-4 h-4" />
                             </button>
-                            {!kepsek && bolehCetak && (
+                            {modeBk && bolehCetak && (
                               <button type="button" className={kelasTombolIkon} onClick={() => onCetak(p.id)} title="Cetak surat" aria-label="Cetak surat">
                                 <Printer className="w-4 h-4" />
                               </button>
@@ -232,7 +234,7 @@ export default function DaftarPengembalian({ mode, versi = 0, onLihat, onCetak, 
                             <button type="button" className={kelasTombolIkon} onClick={() => (onRiwayat || onLihat)(p.id)} title="Riwayat aktivitas" aria-label="Riwayat aktivitas">
                               <History className="w-4 h-4" />
                             </button>
-                            {!kepsek && p.status === "diajukan" && (
+                            {modeBk && p.status === "diajukan" && (
                               <button type="button" className={kelasTombolIkon} onClick={() => onUbah(p.id)} title="Ubah" aria-label="Ubah">
                                 <Pencil className="w-4 h-4" />
                               </button>

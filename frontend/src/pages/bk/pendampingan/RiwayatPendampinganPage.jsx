@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { ChevronDown, Eye, History, Pencil, Plus, Search } from "lucide-react";
 import { bkApi, pesanError } from "../../../api/bkApi";
+import { hasRole } from "../../../sesi";
 import usePagination from "../../../hooks/usePagination";
 import PageLoading from "../../../components/common/PageLoading";
 import { DaftarLampiranTersimpan, KartuFilter, KepalaHalaman, LencanaStatus, ModalDasar, Paginasi, SelSiswaOrtu } from "../Komponen";
@@ -22,7 +23,7 @@ function Baris({ label, children }) {
 }
 
 /** Modal detail satu sesi beserta lampirannya. */
-function DetailPendampingan({ id, onTutup, onUbah }) {
+function DetailPendampingan({ id, onTutup, onUbah, bolehUbah }) {
   const [isi, setIsi] = useState(null);
   useEffect(() => {
     let aktif = true;
@@ -53,7 +54,7 @@ function DetailPendampingan({ id, onTutup, onUbah }) {
             <button type="button" onClick={onTutup} className={kelasTombolGaris}>
               Tutup
             </button>
-            {d.status !== "selesai" && (
+            {bolehUbah && d.status !== "selesai" && (
               <button type="button" onClick={() => onUbah(d.id)} className={kelasTombolUtama}>
                 <Pencil className="w-4 h-4" /> Ubah
               </button>
@@ -101,6 +102,8 @@ function DetailPendampingan({ id, onTutup, onUbah }) {
  */
 export default function RiwayatPendampinganPage() {
   const navigate = useNavigate();
+  // K-13: hanya Guru BK yang membuat dan mengubah sesi. Waka dan Wali Kelas melihat saja.
+  const bolehUbah = hasRole("bk");
   const [hasil, setHasil] = useState(null);
   // Jumlah per status dari server (tidak terbatas 200 baris yang dimuat)
   const [ringkasan, setRingkasan] = useState(null);
@@ -165,9 +168,11 @@ export default function RiwayatPendampinganPage() {
         subjudul="Seluruh sesi pendampingan dan pembinaan bersama orang tua/wali."
         catatanRahasia={false}
         kanan={
-          <button type="button" onClick={() => navigate("/bk/pendampingan")} className={kelasTombolUtama}>
-            <Plus className="w-4 h-4" /> Buat Sesi Baru
-          </button>
+          bolehUbah && (
+            <button type="button" onClick={() => navigate("/bk/pendampingan")} className={kelasTombolUtama}>
+              <Plus className="w-4 h-4" /> Buat Sesi Baru
+            </button>
+          )
         }
       />
 
@@ -247,7 +252,7 @@ export default function RiwayatPendampinganPage() {
                         <button type="button" className={kelasTombolIkon} onClick={() => setDetailId(p.id)} title="Riwayat dan lampiran" aria-label="Riwayat dan lampiran">
                           <History className="w-4 h-4" />
                         </button>
-                        {p.status !== "selesai" && (
+                        {bolehUbah && p.status !== "selesai" && (
                           <button type="button" className={kelasTombolIkon} onClick={() => ubah(p.id)} title="Ubah" aria-label="Ubah">
                             <Pencil className="w-4 h-4" />
                           </button>
@@ -265,7 +270,7 @@ export default function RiwayatPendampinganPage() {
         </div>
       </div>
 
-      {detailId && <DetailPendampingan id={detailId} onTutup={() => setDetailId(null)} onUbah={ubah} />}
+      {detailId && <DetailPendampingan id={detailId} bolehUbah={bolehUbah} onTutup={() => setDetailId(null)} onUbah={ubah} />}
     </div>
   );
 }
