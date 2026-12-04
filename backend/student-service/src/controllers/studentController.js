@@ -2148,60 +2148,72 @@ exports.getRekapNilai = async (req, res) => {
     }
 
     const params = [kelas_id];
-    const filters = ["kelas_id = $1"];
+    const filters = ["n.kelas_id = $1"];
 
     if (mapel_id) {
       params.push(mapel_id);
-      filters.push(`mapel_id = $${params.length}`);
+      filters.push(`n.mapel_id = $${params.length}`);
     }
 
     // Semester dibuat opsional.
     // Kalau tidak dikirim dari frontend, backend mengambil semua nilai yang sudah dibuat guru-mapel.
     if (semester) {
       params.push(semester);
-      filters.push(`semester = $${params.length}`);
+      filters.push(`n.semester = $${params.length}`);
     }
 
     if (tahun_ajaran_id) {
       params.push(tahun_ajaran_id);
-      filters.push(`tahun_ajaran_id = $${params.length}`);
+      filters.push(`n.tahun_ajaran_id = $${params.length}`);
     } else if (tahun_ajar) {
       params.push(tahun_ajar);
-      filters.push(`tahun_ajar = $${params.length}`);
+      filters.push(`n.tahun_ajar = $${params.length}`);
     }
 
+    // Komponen dan nilai akhir diambil dari v_nilai_akhir (rumus K-02), sama
+    // dengan halaman Input Nilai: Harian = rata-rata penilaian harian,
+    // Perilaku = predikat A-E beserta angka konversinya (K-04), dan bobot
+    // aktif per mapel. Komponen yang belum diisi tetap null (bukan 0).
     const result = await pool.query(
       `
       SELECT
-        id,
-        siswa_id,
-        kelas_id,
-        mapel_id,
-        guru_id,
-        tahun_ajar,
-        tahun_ajaran_id,
-        semester,
-        tugas,
-        kuis,
-        uts,
-        uas,
-        praktik,
-        bobot_tugas,
-        bobot_kuis,
-        bobot_uts,
-        bobot_uas,
-        bobot_praktik,
-        nilai_akhir,
-        created_at,
-        updated_at
-      FROM nilai_siswa
+        n.id,
+        n.siswa_id,
+        n.kelas_id,
+        n.mapel_id,
+        n.guru_id,
+        n.tahun_ajar,
+        n.tahun_ajaran_id,
+        n.semester,
+        v.rata_harian,
+        v.jumlah_harian_diikuti,
+        n.tugas,
+        n.kuis,
+        n.uts,
+        n.uas,
+        n.praktik,
+        n.predikat_perilaku,
+        v.nilai_perilaku,
+        v.bobot_default,
+        v.bobot_harian,
+        v.bobot_tugas,
+        v.bobot_kuis,
+        v.bobot_uts,
+        v.bobot_uas,
+        v.bobot_praktik,
+        v.bobot_perilaku,
+        v.nilai_akhir,
+        n.created_at,
+        n.updated_at
+      FROM nilai_siswa n
+      LEFT JOIN v_nilai_akhir v ON v.nilai_id = n.id
       WHERE ${filters.join(" AND ")}
-      ORDER BY siswa_id ASC, mapel_id ASC, updated_at DESC
+      ORDER BY n.siswa_id ASC, n.mapel_id ASC, n.updated_at DESC
       `,
       params,
     );
 
-    const nilaiRows = result.rows;
+const nilaiRows = result.rows;
 
     if (nilaiRows.length === 0) {
       return res.json({ success: true, data: [] });

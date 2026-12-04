@@ -44,8 +44,26 @@ function getNamaMapel(mapel) {
 }
 
 function formatNumber(value) {
-  const numberValue = Number(value || 0);
-  return Number.isFinite(numberValue) ? numberValue.toFixed(2) : "0.00";
+  return adaNilai(value) ? Number(value).toFixed(2) : "–";
+}
+
+// Komponen yang belum diisi bernilai null dan ditampilkan "–" (bukan 0),
+// sama seperti halaman Input Nilai.
+function adaNilai(value) {
+  return value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
+}
+
+function angkaAtauKosong(value) {
+  return adaNilai(value) ? Number(value) : "";
+}
+
+// Perilaku: predikat A-E, ditambah angka konversinya bila guru sudah
+// melengkapi konversi (K-04). Contoh: "B (85)".
+function teksPerilaku(row) {
+  if (!row.predikat_perilaku) return "–";
+  return adaNilai(row.nilai_perilaku)
+    ? `${row.predikat_perilaku} (${Number(row.nilai_perilaku)})`
+    : row.predikat_perilaku;
 }
 
 function getPredikat(nilai) {
@@ -357,13 +375,15 @@ export default function RekapNilaiPage() {
         Nama: row.nama_siswa,
         Kelas: row.nama_kelas,
         Mapel: row.nama_mapel,
-        Tugas: Number(row.tugas || 0),
-        Kuis: Number(row.kuis || 0),
-        UTS: Number(row.uts || 0),
-        UAS: Number(row.uas || 0),
-        Praktik: Number(row.praktik || 0),
-        "Nilai Akhir": Number(row.nilai_akhir || 0),
-        Predikat: getPredikat(row.nilai_akhir),
+        Harian: angkaAtauKosong(row.rata_harian),
+        Tugas: angkaAtauKosong(row.tugas),
+        Kuis: angkaAtauKosong(row.kuis),
+        UTS: angkaAtauKosong(row.uts),
+        UAS: angkaAtauKosong(row.uas),
+        Praktik: angkaAtauKosong(row.praktik),
+        Perilaku: teksPerilaku(row) === "–" ? "" : teksPerilaku(row),
+        "Nilai Akhir": angkaAtauKosong(row.nilai_akhir),
+        Predikat: adaNilai(row.nilai_akhir) ? getPredikat(row.nilai_akhir) : "",
       })),
       { sheetName: "Rekap Nilai Final", fileName: "rekap-nilai-final" },
     );
@@ -558,6 +578,9 @@ export default function RekapNilaiPage() {
                     Mapel
                   </th>
                   <th className="px-4 py-3 text-center text-xs font-bold text-gray-500 uppercase">
+                    Harian
+                  </th>
+                  <th className="px-4 py-3 text-center text-xs font-bold text-gray-500 uppercase">
                     Tugas
                   </th>
                   <th className="px-4 py-3 text-center text-xs font-bold text-gray-500 uppercase">
@@ -573,6 +596,9 @@ export default function RekapNilaiPage() {
                     Praktik
                   </th>
                   <th className="px-4 py-3 text-center text-xs font-bold text-gray-500 uppercase">
+                    Perilaku
+                  </th>
+                  <th className="px-4 py-3 text-center text-xs font-bold text-gray-500 uppercase">
                     Akhir
                   </th>
                   <th className="px-4 py-3 text-center text-xs font-bold text-gray-500 uppercase">
@@ -583,11 +609,11 @@ export default function RekapNilaiPage() {
 
               <tbody className="divide-y divide-gray-50">
                 {loadingData ? (
-                  <TableLoadingRow colSpan={11} label="Memuat data..." />
+                  <TableLoadingRow colSpan={13} label="Memuat data..." />
                 ) : filteredRows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={11}
+                      colSpan={13}
                       className="px-4 py-10 text-center text-gray-400"
                     >
                       {searchQuery
@@ -609,6 +635,9 @@ export default function RekapNilaiPage() {
                         {row.nama_mapel}
                       </td>
                       <td className="px-4 py-3 text-center">
+                        {formatNumber(row.rata_harian)}
+                      </td>
+                      <td className="px-4 py-3 text-center">
                         {formatNumber(row.tugas)}
                       </td>
                       <td className="px-4 py-3 text-center">
@@ -623,6 +652,9 @@ export default function RekapNilaiPage() {
                       <td className="px-4 py-3 text-center">
                         {formatNumber(row.praktik)}
                       </td>
+                      <td className="px-4 py-3 text-center">
+                        {teksPerilaku(row)}
+                      </td>
                       <td className="px-4 py-3 text-center font-bold text-blue-600">
                         {formatNumber(row.nilai_akhir)}
                       </td>
@@ -632,7 +664,7 @@ export default function RekapNilaiPage() {
                             row.nilai_akhir,
                           )}`}
                         >
-                          {getPredikat(row.nilai_akhir)}
+                          {adaNilai(row.nilai_akhir) ? getPredikat(row.nilai_akhir) : "–"}
                         </span>
                       </td>
                     </tr>

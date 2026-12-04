@@ -46,8 +46,26 @@ function getNamaMapel(mapel) {
 }
 
 function fmt(value) {
-  const n = Number(value || 0);
-  return Number.isFinite(n) ? n.toFixed(2) : "0.00";
+  return adaNilai(value) ? Number(value).toFixed(2) : "–";
+}
+
+// Komponen yang belum diisi bernilai null dan ditampilkan "–" (bukan 0),
+// sama seperti halaman Input Nilai.
+function adaNilai(value) {
+  return value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
+}
+
+function angkaAtauKosong(value) {
+  return adaNilai(value) ? Number(value) : "";
+}
+
+// Perilaku: predikat A-E, ditambah angka konversinya bila guru sudah
+// melengkapi konversi (K-04). Contoh: "B (85)".
+function teksPerilaku(row) {
+  if (!row.predikat_perilaku) return "–";
+  return adaNilai(row.nilai_perilaku)
+    ? `${row.predikat_perilaku} (${Number(row.nilai_perilaku)})`
+    : row.predikat_perilaku;
 }
 
 function getPredikat(nilai) {
@@ -289,13 +307,15 @@ export default function RekapNilaiFinalPage() {
       "Nama Siswa": row.nama_siswa,
       Kelas: row.nama_kelas,
       "Mata Pelajaran": row.nama_mapel,
-      Tugas: Number(row.tugas || 0),
-      Kuis: Number(row.kuis || 0),
-      UTS: Number(row.uts || 0),
-      UAS: Number(row.uas || 0),
-      Praktik: Number(row.praktik || 0),
-      "Nilai Akhir": Number(row.nilai_akhir || 0),
-      Predikat: getPredikat(row.nilai_akhir),
+      Harian: angkaAtauKosong(row.rata_harian),
+      Tugas: angkaAtauKosong(row.tugas),
+      Kuis: angkaAtauKosong(row.kuis),
+      UTS: angkaAtauKosong(row.uts),
+      UAS: angkaAtauKosong(row.uas),
+      Praktik: angkaAtauKosong(row.praktik),
+      Perilaku: teksPerilaku(row) === "–" ? "" : teksPerilaku(row),
+      "Nilai Akhir": angkaAtauKosong(row.nilai_akhir),
+      Predikat: adaNilai(row.nilai_akhir) ? getPredikat(row.nilai_akhir) : "",
     }));
 
     const ws = XLSX.utils.json_to_sheet([]);
@@ -528,11 +548,13 @@ export default function RekapNilaiFinalPage() {
                     "NISN",
                     "Nama Siswa",
                     "Mata Pelajaran",
+                    "Harian",
                     "Tugas",
                     "Kuis",
                     "UTS",
                     "UAS",
                     "Praktik",
+                    "Perilaku",
                     "Nilai Akhir",
                     "Predikat",
                   ].map((h) => (
@@ -548,11 +570,11 @@ export default function RekapNilaiFinalPage() {
 
               <tbody className="divide-y divide-gray-50">
                 {loadingData ? (
-                  <TableLoadingRow colSpan={11} label="Memuat data dari guru mapel..." />
+                  <TableLoadingRow colSpan={13} label="Memuat data dari guru mapel..." />
                 ) : !sudahTampil ? (
                   <tr>
                     <td
-                      colSpan={11}
+                      colSpan={13}
                       className="px-4 py-12 text-center text-gray-400"
                     >
                       <div className="text-3xl mb-2">📊</div>
@@ -565,7 +587,7 @@ export default function RekapNilaiFinalPage() {
                 ) : filteredRows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={11}
+                      colSpan={13}
                       className="px-4 py-12 text-center text-gray-400"
                     >
                       <div className="text-3xl mb-2">📭</div>
@@ -591,6 +613,9 @@ export default function RekapNilaiFinalPage() {
                         {row.nama_mapel}
                       </td>
                       <td className="px-4 py-3 text-center text-gray-700">
+                        {fmt(row.rata_harian)}
+                      </td>
+                      <td className="px-4 py-3 text-center text-gray-700">
                         {fmt(row.tugas)}
                       </td>
                       <td className="px-4 py-3 text-center text-gray-700">
@@ -604,6 +629,9 @@ export default function RekapNilaiFinalPage() {
                       </td>
                       <td className="px-4 py-3 text-center text-gray-700">
                         {fmt(row.praktik)}
+                      </td>
+                      <td className="px-4 py-3 text-center text-gray-700">
+                        {teksPerilaku(row)}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span
@@ -620,7 +648,7 @@ export default function RekapNilaiFinalPage() {
                         <span
                           className={`px-2.5 py-1 rounded-full text-xs font-bold ${getPredikatClass(row.nilai_akhir)}`}
                         >
-                          {getPredikat(row.nilai_akhir)}
+                          {adaNilai(row.nilai_akhir) ? getPredikat(row.nilai_akhir) : "–"}
                         </span>
                       </td>
                     </tr>
