@@ -37,7 +37,7 @@ describe("API BK", () => {
     ta = await satu("SELECT id FROM tahun_ajaran WHERE is_active LIMIT 1");
     assert.ok(ta, "Perlu satu tahun ajaran aktif di database");
 
-    for (const [k, nama] of [["bk", "Guru BK Uji"], ["wali", "Wali Kelas Uji"], ["kepsek", "Kepsek Uji"], ["waka", "Waka Uji"], ["guru", "Guru Mapel Uji"]]) {
+    for (const [k, nama] of [["bk", "Guru BK Uji"], ["wali", "Wali Kelas Uji"], ["kepsek", "Kepsek Uji"], ["waka", "Waka Uji"], ["guru", "Guru Mapel Uji"], ["ganda", "Guru BK dan Kepsek Uji"]]) {
       d.akun[k] = (await satu("INSERT INTO users (username, nama_lengkap, password_hash) VALUES ($1, $2, 'bukan-password') RETURNING id", [`uji.api.${k}`, nama])).id;
     }
     d.kelas = (await satu("INSERT INTO kelas (nama_kelas, tingkat, wali_kelas_id) VALUES ('UJI-BK X', 'X', $1) RETURNING id", [d.akun.wali])).id;
@@ -45,6 +45,7 @@ describe("API BK", () => {
     d.kta = (await satu("INSERT INTO kelas_tahun_ajaran (kelas_id, tahun_ajaran_id, wali_kelas_id) VALUES ($1, $2, $3) RETURNING id", [d.kelas, ta.id, d.akun.wali])).id;
     d.a = (await satu("INSERT INTO siswa (nisn, nama_lengkap, kelas_id) VALUES ('UJIBK001', 'Andreas Uji', $1) RETURNING id", [d.kelas])).id;
     d.l = (await satu("INSERT INTO siswa (nisn, nama_lengkap, kelas_id) VALUES ('UJIBK009', 'Siswa Kelas Lain', $1) RETURNING id", [d.kelasLain])).id;
+    d.g = (await satu("INSERT INTO siswa (nisn, nama_lengkap, kelas_id) VALUES ('UJIBK003', 'Siswa Uji Pengaju', $1) RETURNING id", [d.kelas])).id;
     d.ayahA = (await satu("INSERT INTO orang_tua (siswa_id, nama, hubungan, no_hp) VALUES ($1, 'Bapak Andreas', 'ayah', '0812') RETURNING id", [d.a])).id;
     d.ibuL = (await satu("INSERT INTO orang_tua (siswa_id, nama, hubungan) VALUES ($1, 'Ibu Lain', 'ibu') RETURNING id", [d.l])).id;
 
@@ -53,6 +54,7 @@ describe("API BK", () => {
     T.KEPSEK = token(d.akun.kepsek, "kepala-sekolah");
     T.WAKA = token(d.akun.waka, "waka-sekolah");
     T.GURU = token(d.akun.guru, "guru-mapel");
+    T.GANDA = token(d.akun.ganda, "bk", "kepala-sekolah");
   });
 
   after(async () => {
@@ -187,6 +189,23 @@ describe("API BK", () => {
     );
     assert.equal(status?.status, "dikembalikan", "pengembalian permanen mengubah status siswa");
     assert.equal((await kirim("GET", "/siswa?cari=Kelas Lain", T.BK)).body.data.length, 0, "siswa dikembalikan tidak muncul di pencarian");
+  });
+
+  test("pengembalian: akun pengaju tidak bisa memutuskan pengajuannya sendiri", async () => {
+    const pg = await kirim("POST", "/pengembalian", T.GANDA, { siswa_id: d.g, jenis: "sementara", tanggal_mulai: "2026-12-07", tanggal_sampai: "2026-12-11", alasan: "Uji pengaju" });
+    assert.equal(pg.status, 201, "akun ganda boleh mengajukan sebagai Guru BK");
+    const putuskan = (tok, body) => kirim("POST", `/pengembalian/${pg.body.data.id}/keputusan`, tok, body);
+
+    for (const body of [{ keputusan: "disetujui" }, { keputusan: "ditolak", catatan_keputusan: "Tolak sendiri" }]) {
+      const r = await putuskan(T.GANDA, body);
+      assert.equal(r.status, 403, `${body.keputusan} oleh pengaju`);
+      assert.equal(r.body.message, "Pengajuan tidak dapat diputuskan oleh akun yang mengajukannya");
+    }
+    const masih = await satu("SELECT status, diputuskan_oleh FROM pengembalian_siswa WHERE id = $1", [pg.body.data.id]);
+    assert.equal(masih.status, "diajukan", "status tidak berubah");
+    assert.equal(masih.diputuskan_oleh, null);
+
+    assert.equal((await putuskan(T.KEPSEK, { keputusan: "ditolak", catatan_keputusan: "Diputuskan kepsek lain" })).status, 200, "kepsek lain tetap bisa memutuskan");
   });
 
   test("lampiran: jenis dicek dari isi, maks 5 MB, hanya Guru BK, tanpa hapus (K-12)", async () => {
