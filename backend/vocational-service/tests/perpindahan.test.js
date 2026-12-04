@@ -54,14 +54,19 @@ describe("API perpindahan PKL", () => {
     // lalu langsung dinyalakan lagi dalam transaksi yang sama.
     const ids = await pool.query("SELECT id FROM laporan_lokasi_pkl WHERE nama_perusahaan LIKE 'UJI-PKL%'");
     const lokasi = ids.rows.map((r) => r.id);
-    // (pool.connect() di config/db.js tidak menjalankan BEGIN/COMMIT, jadi
-    // transaksi memakai sequelize.transaction langsung.)
-    await pool.sequelize.transaction(async (transaction) => {
-      const jalankan = (sql, bind) => pool.sequelize.query(sql, { bind, transaction });
-      await jalankan("ALTER TABLE perpindahan_pkl DISABLE TRIGGER trg_perpindahan_pkl_permanen");
-      await jalankan("DELETE FROM perpindahan_pkl WHERE siswa_id IN ($1, $2)", [SISWA, SISWA_LAIN]);
-      await jalankan("ALTER TABLE perpindahan_pkl ENABLE TRIGGER trg_perpindahan_pkl_permanen");
-    });
+    const klien = await pool.connect();
+    try {
+      await klien.query("BEGIN");
+      await klien.query("ALTER TABLE perpindahan_pkl DISABLE TRIGGER trg_perpindahan_pkl_permanen");
+      await klien.query("DELETE FROM perpindahan_pkl WHERE siswa_id IN ($1, $2)", [SISWA, SISWA_LAIN]);
+      await klien.query("ALTER TABLE perpindahan_pkl ENABLE TRIGGER trg_perpindahan_pkl_permanen");
+      await klien.query("COMMIT");
+    } catch (e) {
+      await klien.query("ROLLBACK");
+      throw e;
+    } finally {
+      klien.release();
+    }
     if (lokasi.length) await pool.query(`DELETE FROM laporan_lokasi_pkl WHERE id IN (${lokasi.map(Number).join(",")})`);
 
     const trigger = await satu("SELECT tgenabled FROM pg_trigger WHERE tgname = 'trg_perpindahan_pkl_permanen'");

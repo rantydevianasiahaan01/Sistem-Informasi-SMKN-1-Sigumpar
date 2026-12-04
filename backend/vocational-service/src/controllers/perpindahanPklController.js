@@ -1,8 +1,8 @@
 const { QueryTypes } = require("sequelize");
 const db = require("../config/db");
 
-// Transaksi memakai sequelize.transaction() langsung: pembungkus db.connect()
-// di config/db.js tidak menjalankan BEGIN/COMMIT/ROLLBACK.
+// Transaksi memakai sequelize.transaction() terkelola: commit otomatis bila
+// fungsinya selesai, rollback otomatis bila melempar error (termasuk Tolak).
 const { sequelize } = db;
 const pilih = (sql, bind, transaction) => sequelize.query(sql, { bind, transaction, type: QueryTypes.SELECT });
 
