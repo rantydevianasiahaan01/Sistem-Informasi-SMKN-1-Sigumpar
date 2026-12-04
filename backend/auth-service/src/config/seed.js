@@ -10,19 +10,17 @@ const sandi = require("../services/sandi");
  *    diambil dari .env dan akun langsung ditandai wajib ganti password saat
  *    login pertama.
  *
- *    Mengikuti aturan 1 akun = 1 role (K-30), akun ini hanya memegang role
- *    `tata-usaha`. Dengan begitu tidak ada satu akun pun yang bisa, misalnya,
- *    mengajukan sekaligus menyetujui pengembalian siswa (K-14). Kalau akun
- *    admin di database masih memegang role lain (dari versi seed sebelumnya),
- *    role itu dicabut setiap auth-service start dan dicatat di audit_log.
+ *    Akun ini memegang SELURUH peran, supaya bisa membuka setiap menu saat
+ *    menyiapkan dan menelusuri masalah sistem, dan menentukan lewat halaman
+ *    Data Guru siapa saja yang memegang Tata Usaha dan peran lain (K-30).
+ *    Peran dipasang ulang setiap auth-service start, jadi akun admin tidak
+ *    bisa tertinggal dengan hak yang berkurang, dan peran baru otomatis ikut.
  *
  * 2. Akun demo, satu per role, HANYA bila SEED_DEMO=true.
  *    Untuk laptop developer dan tester saja. Jangan pernah mengisi
  *    SEED_DEMO=true di server sekolah. Password diambil dari SEED_DEMO_PASSWORD
  *    (minimal 8 karakter), tidak ditulis di kode.
  */
-const ROLE_ADMIN = "tata-usaha";
-
 const namaAdmin = () => (process.env.ADMIN_AWAL_USERNAME || "admin").trim();
 
 // Username akun demo untuk setiap role. Role yang tidak ada di daftar ini
@@ -38,9 +36,15 @@ const USERNAME_DEMO = {
   vokasi: "vokasi.demo",
 };
 
-const idRoleAdmin = async (klien) => {
-  const { rows } = await klien.query("SELECT id FROM roles WHERE nama = $1", [ROLE_ADMIN]);
-  return rows[0]?.id || null;
+const pasangSemuaPeran = async (klien, userId) => {
+  const { rowCount } = await klien.query(
+    `INSERT INTO user_roles (user_id, role_id)
+     SELECT $1, id FROM roles
+     ON CONFLICT (user_id, role_id) DO NOTHING`,
+    [userId],
+  );
+
+  return rowCount;
 };
 
 const buatAkunAdmin = async () => {
@@ -61,11 +65,6 @@ const buatAkunAdmin = async () => {
   try {
     await klien.query("BEGIN");
 
-    const roleId = await idRoleAdmin(klien);
-    if (!roleId) {
-      throw new Error(`Role "${ROLE_ADMIN}" tidak ada di tabel roles; akun admin tidak dibuat`);
-    }
-
     const { rows } = await klien.query(
       `INSERT INTO users (username, nama_lengkap, password_hash, harus_ganti_password, password_updated_at)
        VALUES ($1, $2, $3, TRUE, NOW())
@@ -73,18 +72,18 @@ const buatAkunAdmin = async () => {
       [username, nama, await sandi.hash(password)],
     );
 
-    await klien.query("INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)", [rows[0].id, roleId]);
+    await pasangSemuaPeran(klien, rows[0].id);
 
     await klien.query(
       `INSERT INTO audit_log (aksi, target_user_id, detail)
        VALUES ('buat_akun_awal', $1, $2)`,
-      [rows[0].id, JSON.stringify({ username, peran: ROLE_ADMIN })],
+      [rows[0].id, JSON.stringify({ username, peran: "semua" })],
     );
 
     await klien.query("COMMIT");
 
     console.log(
-      `Akun administrator pertama dibuat: ${username} (role ${ROLE_ADMIN}), ` +
+      `Akun administrator pertama dibuat: ${username} — memegang seluruh peran, ` +
         "wajib ganti password saat login pertama",
     );
   } catch (err) {
@@ -96,65 +95,28 @@ const buatAkunAdmin = async () => {
 };
 
 /**
- * Database sudah berisi: pastikan akun admin memegang role tata-usaha saja.
- * Role lain dicabut dalam satu transaksi dan dicatat di audit_log.
+ * Database sudah berisi: pastikan akun admin tetap memegang semua peran.
+ * Ini juga yang menambahkan peran baru ke akun admin lama setelah daftar
+ * peran bertambah, dan mengembalikan peran yang sempat dicabut.
  */
-const rapikanRoleAdmin = async () => {
+const lengkapiPeranAdmin = async () => {
   const { rows: admin } = await pool.query(
     "SELECT id FROM users WHERE LOWER(username) = LOWER($1)",
     [namaAdmin()],
   );
 
   if (admin.length === 0) return;
-  const adminId = admin[0].id;
 
   const klien = await pool.connect();
 
   try {
-    await klien.query("BEGIN");
+    const ditambah = await pasangSemuaPeran(klien, admin[0].id);
 
-    const roleId = await idRoleAdmin(klien);
-    if (!roleId) {
-      // Tanpa role tata-usaha, mencabut role lain bisa membuat admin tanpa akses.
-      await klien.query("ROLLBACK");
-      console.error(`Role "${ROLE_ADMIN}" tidak ada di tabel roles; role akun ${namaAdmin()} tidak diubah`);
-      return;
-    }
-
-    await klien.query(
-      `INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)
-       ON CONFLICT (user_id, role_id) DO NOTHING`,
-      [adminId, roleId],
-    );
-
-    const { rows: dicabut } = await klien.query(
-      `DELETE FROM user_roles ur
-       USING roles r
-       WHERE ur.role_id = r.id AND ur.user_id = $1 AND ur.role_id <> $2
-       RETURNING r.nama`,
-      [adminId, roleId],
-    );
-
-    if (dicabut.length > 0) {
-      const daftar = dicabut.map((r) => r.nama).sort();
-      await klien.query(
-        `INSERT INTO audit_log (aksi, target_user_id, detail)
-         VALUES ('batasi_peran_admin', $1, $2)`,
-        [adminId, JSON.stringify({ username: namaAdmin(), peran_dicabut: daftar, peran_tersisa: ROLE_ADMIN, aturan: "K-30" })],
-      );
-    }
-
-    await klien.query("COMMIT");
-
-    if (dicabut.length > 0) {
+    if (ditambah > 0) {
       console.log(
-        `Akun ${namaAdmin()}: role ${dicabut.map((r) => r.nama).join(", ")} dicabut; ` +
-          `sekarang hanya ${ROLE_ADMIN} (1 akun = 1 role)`,
+        `Akun ${namaAdmin()}: ${ditambah} peran dipasangkan supaya lengkap kembali`,
       );
     }
-  } catch (err) {
-    await klien.query("ROLLBACK").catch(() => {});
-    throw err;
   } finally {
     klien.release();
   }
@@ -238,7 +200,7 @@ const siapkanAkunAwal = async () => {
   if (rows[0].jumlah === 0) {
     await buatAkunAdmin();
   } else {
-    await rapikanRoleAdmin();
+    await lengkapiPeranAdmin();
   }
 
   await buatAkunDemo();

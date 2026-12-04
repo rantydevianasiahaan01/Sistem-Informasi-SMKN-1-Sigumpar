@@ -127,11 +127,14 @@ const assertWaliOwnsKelas = async (req, kelasId) => {
   return kelas;
 };
 
-const getSiswaRowsByKelas = async (req, kelasId) => {
+// K-16: secara bawaan hanya siswa aktif (yang dikembalikan permanen tidak
+// ikut). Pembaca data lama (rekap/absensi yang sudah tercatat) memakai
+// { hanyaAktif: false } supaya nama siswa di catatan lama tetap muncul.
+const getSiswaRowsByKelas = async (req, kelasId, { hanyaAktif = true } = {}) => {
   const response = await axios.get(
     `${ACADEMIC_SERVICE_URL}/api/academic/siswa`,
     {
-      params: { kelas_id: kelasId },
+      params: { kelas_id: kelasId, ...(hanyaAktif ? { aktif: "true" } : {}) },
       headers: {
         Authorization: req.headers.authorization,
       },
@@ -1154,7 +1157,8 @@ exports.getAbsensiMapel = async (req, res) => {
 
     const jadwal = await findOwnedJadwal(req, jadwal_id);
 
-    const siswaRows = await getSiswaRowsByKelas(req, jadwal.kelas_id);
+    // Membaca absensi yang sudah tercatat: termasuk siswa yang dikembalikan.
+    const siswaRows = await getSiswaRowsByKelas(req, jadwal.kelas_id, { hanyaAktif: false });
     const siswaMap = new Map(
       siswaRows.map((siswa) => [
         String(siswa.id),
@@ -1511,7 +1515,8 @@ exports.getRekapKehadiran = async (req, res) => {
 
     await assertWaliOwnsKelas(req, kelas_id);
 
-    const siswaRows = await getSiswaRowsByKelas(req, kelas_id);
+    // Rekap data yang sudah tercatat: termasuk siswa yang dikembalikan.
+    const siswaRows = await getSiswaRowsByKelas(req, kelas_id, { hanyaAktif: false });
     const siswaMap = new Map(
       siswaRows.map((siswa) => [
         String(siswa.id),
@@ -1902,10 +1907,11 @@ exports.getSiswaUntukInputNilai = async (req, res) => {
 
     await assertGuruMapelOwnsAssignment(req, kelas_id, mapel_id);
 
+    // K-16: hanya siswa aktif.
     const response = await axios.get(
       `${ACADEMIC_SERVICE_URL}/api/academic/siswa`,
       {
-        params: { kelas_id },
+        params: { kelas_id, aktif: "true" },
         headers: { Authorization: req.headers.authorization },
       },
     );

@@ -72,11 +72,14 @@ perpindahan bersifat **permanen** (tidak bisa diubah/dihapus).
 
 ## Akun & Hak Akses
 
-**K-30 · Nov 2026 · Berlaku · Klien/Tim**
-Akun dibuat **oleh Tata Usaha** (halaman Data Guru). Satu akun = satu role; guru yang
-memegang dua jabatan (mis. Guru Mapel + Wali Kelas) dibuatkan dua akun. Pengecualian:
-akun admin awal dari `.env` (lihat `docs/arsitektur.md`). Akun baru wajib ganti password
-saat login pertama.
+**K-30 · Nov 2026, diperbarui 3 Des 2026 · Berlaku · Klien/Tim**
+Akun dibuat **oleh Tata Usaha** (halaman Data Guru). Satu akun **boleh memegang lebih
+dari satu role**, sesuai sistem Tata Usaha yang sudah berjalan: guru yang memegang dua
+jabatan (mis. Guru Mapel + Wali Kelas) cukup satu akun dengan dua hak akses, dipilih oleh
+Tata Usaha. Akun admin awal dari `.env` memegang **semua role** dan dipakai untuk
+menentukan siapa saja yang memegang Tata Usaha (lihat `docs/arsitektur.md`). Akun baru
+wajib ganti password saat login pertama. Akun demo satu per role hanya untuk laptop
+pengembang (`SEED_DEMO=true`), tidak di server sekolah.
 
 **K-31 · Nov 2026 · Berlaku · Klien/Tim**
 **Jadwal upacara** hanya bisa dikelola oleh **Tata Usaha**; role lain hanya melihat.
@@ -99,13 +102,3 @@ kebutuhan, ketergantungan, risiko). API PKL dilanjutkan di Sprint 5.
 **K-43 · 26 Nov 2026 · Berlaku · PM**
 Tidak ada push langsung ke `main`. Semua perubahan lewat Pull Request; **hanya PM yang
 melakukan merge**. Dilarang `git push --force`. Lihat `CONTRIBUTING.md`.
-
----
-
-## Belum diputuskan (jangan diasumsikan; tanyakan ke System Analyst/PM)
-
-| ID | Pertanyaan | Menunggu |
-|---|---|---|
-| T-01 | Format penomoran surat BK | Konfirmasi SMKN 1 Sigumpar |
-| T-02 | Bobot komponen nilai PKL | Konfirmasi SMKN 1 Sigumpar |
-| T-03 | Batas nilai untuk predikat PKL | Konfirmasi SMKN 1 Sigumpar |

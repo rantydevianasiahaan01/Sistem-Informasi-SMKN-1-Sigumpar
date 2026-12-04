@@ -1,5 +1,5 @@
-// Uji src/config/seed.js: admin awal hanya role tata-usaha (1 akun = 1 role,
-// K-30) dan akun demo per role hanya bila SEED_DEMO=true.
+// Uji src/config/seed.js: admin awal memegang SEMUA role (dipasang ulang setiap
+// start, K-30) dan akun demo per role hanya bila SEED_DEMO=true.
 //
 // seed.js bekerja pada tabel users, roles, user_roles, dan audit_log. Supaya
 // akun di database pengembangan tidak tersentuh, uji ini membuat SCHEMA
@@ -73,28 +73,31 @@ describe("seed.js akun awal", () => {
     assert.equal(Number((await q("SELECT COUNT(*) AS n FROM users"))[0].n), 0);
   });
 
-  test("database kosong: admin dibuat hanya dengan role tata-usaha", async () => {
+  test("database kosong: admin dibuat dengan semua role", async () => {
     await seed.siapkanAkunAwal();
-    assert.deepEqual(await peran("admin"), ["tata-usaha"]);
+    const semua = (await q("SELECT nama FROM roles ORDER BY nama")).map((r) => r.nama);
+    assert.deepEqual(await peran("admin"), semua);
     const [u] = await q("SELECT harus_ganti_password, password_hash FROM users WHERE username = 'admin'");
     assert.equal(u.harus_ganti_password, true, "admin wajib ganti password saat login pertama");
     assert.ok(await sandi.cocok(PASSWORD_ADMIN_UJI, u.password_hash), "password tersimpan sebagai hash");
     assert.equal(await jumlahDemo(), 0, "tanpa SEED_DEMO tidak ada akun demo");
   });
 
-  test("admin lama dengan semua role: role lain dicabut dan dicatat di audit_log", async () => {
-    await q("INSERT INTO user_roles (user_id, role_id) SELECT u.id, r.id FROM users u, roles r WHERE u.username = 'admin' ON CONFLICT DO NOTHING");
-    const semua = Number((await q("SELECT COUNT(*) AS n FROM roles"))[0].n);
-    assert.equal((await peran("admin")).length, semua);
-
-    await seed.siapkanAkunAwal();
+  test("admin yang sempat tinggal satu role: role lain dipasang kembali saat start", async () => {
+    await q("DELETE FROM user_roles ur USING users u, roles r WHERE ur.user_id = u.id AND ur.role_id = r.id AND u.username = 'admin' AND r.nama <> 'tata-usaha'");
     assert.deepEqual(await peran("admin"), ["tata-usaha"]);
-    const log = await q("SELECT detail FROM audit_log WHERE aksi = 'batasi_peran_admin'");
-    assert.equal(log.length, 1);
-    assert.equal(log[0].detail.peran_dicabut.length, semua - 1);
 
     await seed.siapkanAkunAwal();
-    assert.equal((await q("SELECT 1 FROM audit_log WHERE aksi = 'batasi_peran_admin'")).length, 1, "start ulang tidak mencatat lagi");
+    const semua = (await q("SELECT nama FROM roles ORDER BY nama")).map((r) => r.nama);
+    assert.deepEqual(await peran("admin"), semua);
+  });
+
+  test("role baru otomatis ikut terpasang ke admin", async () => {
+    await q("INSERT INTO roles (nama, label) VALUES ('uji-peran-baru', 'Peran Uji')");
+    await seed.siapkanAkunAwal();
+    assert.ok((await peran("admin")).includes("uji-peran-baru"));
+    await q("DELETE FROM user_roles WHERE role_id = (SELECT id FROM roles WHERE nama = 'uji-peran-baru')");
+    await q("DELETE FROM roles WHERE nama = 'uji-peran-baru'");
   });
 
   test("SEED_DEMO selain persis 'true' tidak membuat akun demo", async () => {
@@ -138,11 +141,7 @@ describe("seed.js akun awal", () => {
     await seed.siapkanAkunAwal();
     assert.equal(await jumlahDemo(), sebelum);
     assert.equal((await q("SELECT password_hash FROM users WHERE username = 'bk.demo'"))[0].password_hash, "diganti-tester");
-    assert.deepEqual(await peran("admin"), ["tata-usaha"]);
-  });
-
-  test("tidak ada akun dengan lebih dari 1 role", async () => {
-    const lebih = await q("SELECT user_id FROM user_roles GROUP BY user_id HAVING COUNT(*) > 1");
-    assert.equal(lebih.length, 0);
+    const semua = (await q("SELECT nama FROM roles ORDER BY nama")).map((r) => r.nama);
+    assert.deepEqual(await peran("admin"), semua, "admin tetap memegang semua role");
   });
 });

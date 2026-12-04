@@ -346,6 +346,23 @@ exports.updateLokasiPKL = async (req, res) => {
 
 exports.deleteLokasiPKL = async (req, res) => {
   try {
+    // Lokasi yang sudah tercatat di riwayat perpindahan tidak boleh dihapus (K-21).
+    const terpakai = await db.query(
+      `
+      SELECT 1 FROM perpindahan_pkl
+      WHERE lokasi_asal_id = $1 OR lokasi_tujuan_id = $1
+      LIMIT 1
+      `,
+      [req.params.id],
+    );
+
+    if (terpakai.rowCount > 0) {
+      return res.status(409).json({
+        success: false,
+        error: "Lokasi PKL ini sudah tercatat di riwayat perpindahan dan tidak bisa dihapus",
+      });
+    }
+
     const result = await db.query(
       `
       DELETE FROM laporan_lokasi_pkl

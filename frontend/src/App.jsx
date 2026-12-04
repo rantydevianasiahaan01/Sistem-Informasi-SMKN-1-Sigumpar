@@ -755,6 +755,13 @@ const App = () => {
             <Route element={<RuteBerperan peran={["bk", "waka-sekolah", "wali-kelas"]} />}>
               <Route path="/bk/pemanggilan/riwayat" element={<RiwayatPemanggilanPage />} />
               <Route path="/bk/pendampingan/riwayat" element={<RiwayatPendampinganPage />} />
+            {/* BK */}
+            <Route element={<RuteBerperan peran={["bk"]} />}>
+              <Route path="/bk/pemanggilan" element={<PemanggilanPage />} />
+              <Route path="/bk/pemanggilan/riwayat" element={<RiwayatPemanggilanPage />} />
+              <Route path="/bk/pendampingan" element={<PendampinganPage />} />
+              <Route path="/bk/pendampingan/riwayat" element={<RiwayatPendampinganPage />} />
+              <Route path="/bk/pengembalian" element={<PengembalianPage />} />
               <Route path="/bk/pengembalian/riwayat" element={<RiwayatPengembalianPage />} />
             </Route>
 
