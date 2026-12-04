@@ -123,6 +123,34 @@ export const periodeBulanIni = () => {
   return { dari: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`, sampai: "" };
 };
 
+/**
+ * Angka kartu status di atas tabel riwayat BK (Sprint 5).
+ *
+ * - ringkasan: field `ringkasan` dari API. Jumlahnya dihitung server dari
+ *   semua data, tidak terbatas 200 baris yang dimuat halaman.
+ * - baris: data yang lolos saringan halaman, dipakai sebagai cadangan.
+ * - dariServer(status): true bila saringan halaman untuk status itu sama
+ *   dengan saringan yang dipakai server, jadi angka ringkasan boleh dipakai.
+ *   Saringan yang hanya ada di peramban (kelas, pencarian) membuat angka
+ *   dihitung dari baris supaya tetap cocok dengan isi tabel.
+ *
+ * Hasil: { "": total, <status>: n, ... }
+ */
+export const hitungKartuStatus = (daftarStatus, baris, ringkasan, dariServer = () => true) => {
+  const hasil = {};
+  let total = 0;
+  daftarStatus.forEach(({ value }) => {
+    const n =
+      ringkasan && dariServer(value)
+        ? Number(ringkasan[value] || 0)
+        : baris.filter((p) => p.status === value).length;
+    hasil[value] = n;
+    total += n;
+  });
+  hasil[""] = total;
+  return hasil;
+};
+
 /** Inisial nama untuk lingkaran avatar. */
 export const inisial = (nama) =>
   String(nama || "")

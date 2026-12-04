@@ -7,7 +7,7 @@ import usePagination from "../../../hooks/usePagination";
 import PageLoading from "../../../components/common/PageLoading";
 import { DaftarLampiranTersimpan, KartuFilter, KepalaHalaman, LencanaStatus, ModalDasar, Paginasi, SelSiswaOrtu } from "../Komponen";
 import { kelasKartu, kelasMasukan, kelasTombolGaris, kelasTombolIkon, kelasTombolUtama } from "../gaya";
-import { JENIS_PENDAMPINGAN, labelDari, labelHubungan, STATUS_PENDAMPINGAN, tanggalPanjang, tanggalPendek } from "../konstanta";
+import { hitungKartuStatus, JENIS_PENDAMPINGAN, labelDari, labelHubungan, STATUS_PENDAMPINGAN, tanggalPanjang, tanggalPendek } from "../konstanta";
 
 const UKURAN_HALAMAN = 6;
 const labelJenis = (v) => JENIS_PENDAMPINGAN.find((j) => j.value === v)?.pendek || v;
@@ -102,6 +102,8 @@ function DetailPendampingan({ id, onTutup, onUbah }) {
 export default function RiwayatPendampinganPage() {
   const navigate = useNavigate();
   const [hasil, setHasil] = useState(null);
+  // Jumlah per status dari server (tidak terbatas 200 baris yang dimuat)
+  const [ringkasan, setRingkasan] = useState(null);
   const [status, setStatus] = useState("");
   const [cari, setCari] = useState("");
   const [terbaru, setTerbaru] = useState(true);
@@ -111,11 +113,16 @@ export default function RiwayatPendampinganPage() {
     let aktif = true;
     bkApi
       .daftarPendampingan({ batas: 200 })
-      .then((res) => aktif && setHasil(res.data?.data || []))
+      .then((res) => {
+        if (!aktif) return;
+        setHasil(res.data?.data || []);
+        setRingkasan(res.data?.ringkasan || null);
+      })
       .catch((err) => {
         if (!aktif) return;
         toast.error(pesanError(err, "Gagal memuat riwayat pendampingan"));
         setHasil([]);
+        setRingkasan(null);
       });
     return () => {
       aktif = false;
@@ -128,6 +135,14 @@ export default function RiwayatPendampinganPage() {
       (p) => !q || [p.nama_siswa, p.topik, p.nama_orang_tua, p.nama_kelas].some((v) => String(v || "").toLowerCase().includes(q)),
     );
   }, [hasil, cari]);
+
+  // Kartu status memakai ringkasan server; saat pencarian dipakai, angka dihitung
+  // dari baris supaya cocok dengan tabel.
+  const adaPencarian = Boolean(cari.trim());
+  const hitung = useMemo(
+    () => hitungKartuStatus(STATUS_PENDAMPINGAN, dasar, ringkasan, () => !adaPencarian),
+    [dasar, ringkasan, adaPencarian],
+  );
 
   const tampil = useMemo(() => {
     const list = status ? dasar.filter((p) => p.status === status) : [...dasar];
@@ -157,9 +172,9 @@ export default function RiwayatPendampinganPage() {
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <KartuFilter label="Semua" jumlah={dasar.length} aktif={status === ""} onKlik={() => setStatus("")} />
+        <KartuFilter label="Semua" jumlah={hitung[""]} aktif={status === ""} onKlik={() => setStatus("")} />
         {STATUS_PENDAMPINGAN.map((s) => (
-          <KartuFilter key={s.value} label={s.label} jumlah={dasar.filter((p) => p.status === s.value).length} aktif={status === s.value} onKlik={() => setStatus(s.value)} />
+          <KartuFilter key={s.value} label={s.label} jumlah={hitung[s.value]} aktif={status === s.value} onKlik={() => setStatus(s.value)} />
         ))}
       </div>
 
