@@ -11,6 +11,7 @@ import usePenggunaAktif from "./hooks/usePenggunaAktif";
 import logo from "./assets/logo.jpeg";
 import { Toaster } from "react-hot-toast";
 import RouteLoadingBar from "./components/common/RouteLoadingBar";
+import RuteBerperan from "./components/common/RuteBerperan";
 import {
   LayoutDashboard,
   Crown,
@@ -621,105 +622,125 @@ const App = () => {
             </button>
           </div>
           <Routes>
+            {/* Semua role */}
             <Route path="/" element={<Dashboard />} />
             <Route path="/pengumuman/:id" element={<DetailPengumuman />} />
             <Route path="/profile" element={<ProfilePage />} />
 
+            {/* Rute di bawah dijaga per role, sama dengan menu sidebar.
+                URL role lain dialihkan ke dashboard (Sprint 5). */}
+
             {/* Tata Usaha */}
-            <Route path="/academic/kelas" element={<KelasPage />} />
-            <Route
-              path="/academic/tahun-ajaran"
-              element={<TahunAjaranPage />}
-            />
-            <Route path="/academic/siswa" element={<SiswaPage />} />
-            <Route path="/academic/guru" element={<GuruPage />} />
-            <Route path="/academic/pengumuman" element={<PengumumanPage />} />
-            <Route path="/academic/arsip-surat" element={<ArsipSuratPage />} />
-            <Route path="/academic/mapel" element={<MapelPage />} />
-            <Route path="/academic/jadwal" element={<JadwalPage />} />
-            <Route path="/academic/piket" element={<PiketPage />} />
-            <Route path="/academic/upacara" element={<UpacaraPage />} />
+            <Route element={<RuteBerperan peran={["tata-usaha"]} />}>
+              <Route path="/academic/kelas" element={<KelasPage />} />
+              <Route
+                path="/academic/tahun-ajaran"
+                element={<TahunAjaranPage />}
+              />
+              <Route path="/academic/siswa" element={<SiswaPage />} />
+              <Route path="/academic/guru" element={<GuruPage />} />
+              <Route path="/academic/pengumuman" element={<PengumumanPage />} />
+              <Route path="/academic/arsip-surat" element={<ArsipSuratPage />} />
+              <Route path="/academic/mapel" element={<MapelPage />} />
+              <Route path="/academic/jadwal" element={<JadwalPage />} />
+              <Route path="/academic/piket" element={<PiketPage />} />
+              <Route path="/academic/upacara" element={<UpacaraPage />} />
+            </Route>
 
             {/* Guru Mapel */}
-            <Route path="/input-nilai" element={<InputNilaiPage />} />
-            <Route path="/absensi-siswa" element={<AbsensiSiswa />} />
-            <Route path="/absensi-guru" element={<AbsensiGuruPage />} />
-            <Route path="/perangkat-pembelajaran" element={<PerangkatPage />} />
+            <Route element={<RuteBerperan peran={["guru-mapel"]} />}>
+              <Route path="/input-nilai" element={<InputNilaiPage />} />
+              <Route path="/absensi-siswa" element={<AbsensiSiswa />} />
+              <Route path="/absensi-guru" element={<AbsensiGuruPage />} />
+              <Route path="/perangkat-pembelajaran" element={<PerangkatPage />} />
+            </Route>
 
             {/* Wali Kelas */}
-            <Route path="/wali/absensi-siswa" element={<PresensiKelasPage />} />
-            <Route path="/wali/rekap-nilai" element={<RekapNilaiWaliKelas />} />
-            <Route path="/wali/parenting" element={<ParentingPage />} />
-            <Route
-              path="/wali/kebersihan-kelas"
-              element={<KebersihanKelasPage />}
-            />
-            <Route path="/wali/refleksi" element={<RefleksiPage />} />
+            <Route element={<RuteBerperan peran={["wali-kelas"]} />}>
+              <Route path="/wali/absensi-siswa" element={<PresensiKelasPage />} />
+              <Route path="/wali/rekap-nilai" element={<RekapNilaiWaliKelas />} />
+              <Route path="/wali/parenting" element={<ParentingPage />} />
+              <Route
+                path="/wali/kebersihan-kelas"
+                element={<KebersihanKelasPage />}
+              />
+              <Route path="/wali/refleksi" element={<RefleksiPage />} />
+            </Route>
 
             {/* Pramuka */}
-            <Route
-              path="/vocational/absensi"
-              element={<AbsensiPramukaPage />}
-            />
-            <Route path="/pramuka/silabus" element={<SilabusKegiatanPage />} />
-            <Route path="/pramuka/laporan" element={<LaporanKegiatanPage />} />
+            <Route element={<RuteBerperan peran={["pramuka"]} />}>
+              <Route
+                path="/vocational/absensi"
+                element={<AbsensiPramukaPage />}
+              />
+              <Route path="/pramuka/silabus" element={<SilabusKegiatanPage />} />
+              <Route path="/pramuka/laporan" element={<LaporanKegiatanPage />} />
+            </Route>
 
             {/* Vokasi */}
-            <Route path="/vokasi/lokasi-pkl" element={<LokasiPKLPage />} />
-            <Route path="/vokasi/progres-pkl" element={<ProgresPKLPage />} />
-            <Route path="/vokasi/nilai-pkl" element={<NilaiPKLPage />} />
-            <Route path="/vokasi/perpindahan-pkl" element={<PerpindahanPKLPage />} />
-            <Route path="/vokasi/soal-ukk" element={<SoalUKKPage />} />
-            <Route path="/vokasi/progres-ukk" element={<ProgresUKKPage />} />
-            <Route path="/vokasi/nilai-ukk" element={<NilaiUKKPage />} />
-            <Route
-              path="/vokasi/sertifikat-ukk"
-              element={<SertifikatUKKPage />}
-            />
+            <Route element={<RuteBerperan peran={["vokasi"]} />}>
+              <Route path="/vokasi/lokasi-pkl" element={<LokasiPKLPage />} />
+              <Route path="/vokasi/progres-pkl" element={<ProgresPKLPage />} />
+              <Route path="/vokasi/nilai-pkl" element={<NilaiPKLPage />} />
+              <Route path="/vokasi/perpindahan-pkl" element={<PerpindahanPKLPage />} />
+              <Route path="/vokasi/soal-ukk" element={<SoalUKKPage />} />
+              <Route path="/vokasi/progres-ukk" element={<ProgresUKKPage />} />
+              <Route path="/vokasi/nilai-ukk" element={<NilaiUKKPage />} />
+              <Route
+                path="/vokasi/sertifikat-ukk"
+                element={<SertifikatUKKPage />}
+              />
+            </Route>
 
             {/* Kepala Sekolah */}
-            <Route
-              path="/kepsek/absensi-guru"
-              element={<RekapAbsensiGuruPage />}
-            />
-            <Route
-              path="/kepsek/absensi-siswa"
-              element={<RekapAbsensiSiswaPage />}
-            />
-            <Route
-              path="/kepsek/perangkat-ajar"
-              element={<PemeriksaanPerangkatPage />}
-            />
-            <Route
-              path="/kepsek/evaluasi-kinerja"
-              element={<EvaluasiKinerjaPage />}
-            />
-            <Route path="/kepsek/pkl" element={<PKLKepsekPage />} />
-            <Route path="/kepsek/ukk" element={<UKKKepsekPage />} />
-            <Route
-              path="/kepsek/rekap-nilai-final"
-              element={<RekapNilaiFinalPage />}
-            />
+            <Route element={<RuteBerperan peran={["kepala-sekolah"]} />}>
+              <Route
+                path="/kepsek/absensi-guru"
+                element={<RekapAbsensiGuruPage />}
+              />
+              <Route
+                path="/kepsek/absensi-siswa"
+                element={<RekapAbsensiSiswaPage />}
+              />
+              <Route
+                path="/kepsek/perangkat-ajar"
+                element={<PemeriksaanPerangkatPage />}
+              />
+              <Route
+                path="/kepsek/evaluasi-kinerja"
+                element={<EvaluasiKinerjaPage />}
+              />
+              <Route path="/kepsek/pkl" element={<PKLKepsekPage />} />
+              <Route path="/kepsek/ukk" element={<UKKKepsekPage />} />
+              <Route
+                path="/kepsek/rekap-nilai-final"
+                element={<RekapNilaiFinalPage />}
+              />
+              <Route path="/kepsek/persetujuan-pengembalian" element={<PersetujuanPengembalianPage />} />
+              <Route path="/kepsek/persetujuan-pengembalian/:id" element={<TinjauPengembalianPage />} />
+            </Route>
 
             {/* BK */}
-            <Route path="/bk/pemanggilan" element={<PemanggilanPage />} />
-            <Route path="/bk/pemanggilan/riwayat" element={<RiwayatPemanggilanPage />} />
-            <Route path="/bk/pendampingan" element={<PendampinganPage />} />
-            <Route path="/bk/pendampingan/riwayat" element={<RiwayatPendampinganPage />} />
-            <Route path="/bk/pengembalian" element={<PengembalianPage />} />
-            <Route path="/bk/pengembalian/riwayat" element={<RiwayatPengembalianPage />} />
-            <Route path="/kepsek/persetujuan-pengembalian" element={<PersetujuanPengembalianPage />} />
-            <Route path="/kepsek/persetujuan-pengembalian/:id" element={<TinjauPengembalianPage />} />
+            <Route element={<RuteBerperan peran={["bk"]} />}>
+              <Route path="/bk/pemanggilan" element={<PemanggilanPage />} />
+              <Route path="/bk/pemanggilan/riwayat" element={<RiwayatPemanggilanPage />} />
+              <Route path="/bk/pendampingan" element={<PendampinganPage />} />
+              <Route path="/bk/pendampingan/riwayat" element={<RiwayatPendampinganPage />} />
+              <Route path="/bk/pengembalian" element={<PengembalianPage />} />
+              <Route path="/bk/pengembalian/riwayat" element={<RiwayatPengembalianPage />} />
+            </Route>
 
             {/* Waka Sekolah */}
-            <Route path="/waka/kurikulum" element={<KurikulumPage />} />
-            <Route path="/waka/jadwal" element={<WakakurJadwalPage />} />
-            <Route
-              path="/waka/absensi-guru"
-              element={<WakakurAbsensiGuruPage />}
-            />
-            <Route path="/waka/perangkat" element={<WakakurPerangkatPage />} />
-            <Route path="/waka/parenting" element={<WakakurParentingPage />} />
+            <Route element={<RuteBerperan peran={["waka-sekolah"]} />}>
+              <Route path="/waka/kurikulum" element={<KurikulumPage />} />
+              <Route path="/waka/jadwal" element={<WakakurJadwalPage />} />
+              <Route
+                path="/waka/absensi-guru"
+                element={<WakakurAbsensiGuruPage />}
+              />
+              <Route path="/waka/perangkat" element={<WakakurPerangkatPage />} />
+              <Route path="/waka/parenting" element={<WakakurParentingPage />} />
+            </Route>
 
             <Route path="/login" element={<Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
