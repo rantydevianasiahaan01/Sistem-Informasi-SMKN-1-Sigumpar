@@ -359,6 +359,11 @@ export default function RekapNilaiPage() {
     }
   }
 
+  const mapelOpsi = mapelList.filter(
+    (mapel) =>
+      !selectedKelas || String(mapel.kelas_id) === String(selectedKelas),
+  );
+
   function handleChangeMapel(value) {
     setSelectedMapel(value);
 
@@ -431,7 +436,10 @@ export default function RekapNilaiPage() {
 
               <select
                 value={selectedKelas}
-                onChange={(event) => setSelectedKelas(event.target.value)}
+                onChange={(event) => {
+                  setSelectedKelas(event.target.value);
+                  setSelectedMapel("");
+                }}
                 disabled={loadingMaster}
                 className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
@@ -459,7 +467,9 @@ export default function RekapNilaiPage() {
               >
                 <option value="">Semua Mapel</option>
 
-                {mapelList.map((mapel) => {
+                {/* mapelList berisi mapel semua kelas (dipakai juga untuk nama
+                    mapel di tabel), jadi pilihan disaring per kelas terpilih. */}
+                {mapelOpsi.map((mapel) => {
                   const id = mapel.mapel_id || mapel.id_mapel || mapel.id;
 
                   return (
