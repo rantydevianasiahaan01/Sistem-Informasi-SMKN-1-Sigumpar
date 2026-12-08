@@ -93,6 +93,6 @@ API perpindahan dibuat di Sprint 5 (K-42). Data perpindahan permanen, tanpa ubah
 | 1 | Format penomoran surat BK (T-01) | Sementara `nomor_surat` diisi manual dan `nomor_surat_usulan` di pratinjau selalu `null` | SMKN 1 Sigumpar lewat SA |
 | 2 | ~~Aturan akses BK~~ **Terjawab 30 Nov:** pemanggilan hanya dicatat Guru BK (K-13); pengembalian wajib disetujui Kepala Sekolah di sistem (K-14). Masih perlu dipastikan: apakah wali kelas tetap boleh **melihat** data BK siswa kelasnya? | `x-roles` GET endpoint BK | SA / PM |
 | 3 | Siapa yang boleh mencatat perpindahan PKL: hanya role `vokasi`? Siapa yang boleh melihat? | `x-roles` endpoint PKL | SA / PM |
-| 4 | Siapa penandatangan surat BK di template (Guru BK, Kepala Sekolah, atau keduanya)? | Isi `penandatangan` di `DataSurat` | SA / Desainer |
+| 4 | ~~Siapa penandatangan surat BK di template?~~ **Usulan Sprint 6 (K-17):** keduanya. Guru BK = akun yang membuat surat; Kepala Sekolah = satu-satunya guru ber-hak akses Kepala Sekolah. Nama dan NIP diambil otomatis dari Data Guru | `penandatangan`, `kepala_sekolah`, `peringatan_penandatangan` di `DataSurat` | SA / PM (konfirmasi) |
 | 5 | Halaman Figma BK "Pengembalian mahasiswa": apakah maksudnya "Pengembalian siswa"? | Penamaan saja | Desainer |
 | 6 | KKM per mapel belum ada di skema yang berjalan. Apakah tabel nilai perlu menampilkan tuntas/tidak tuntas? | Belum ada kolom `tuntas` di respons | SA |
