@@ -21,6 +21,7 @@ berisi mapel + kelas + guru, jadi berperan sebagai "pengampu".
 | Input Nilai | GET | `/api/student/nilai/pengampu` | (baru) Daftar mapel + kelas yang diampu guru (dropdown) | guru-mapel | fitur guru mapel - input nilai & Rekap |
 | Input Nilai | GET | `/api/student/nilai/pengampu/{mapel_id}?semester=` | (baru) Tabel nilai: siswa, komponen, kolom P1..Pn, rata-rata Harian, perilaku, nilai akhir (K-02), bobot, konversi | guru-mapel | fitur guru mapel - input nilai & Rekap |
 | Input Nilai | PUT | `/api/student/nilai/pengampu/{mapel_id}` | (baru) Simpan nilai banyak siswa; hanya kolom yang dikirim yang diubah; tercatat di riwayat | guru-mapel | fitur guru mapel - input nilai & Rekap |
+| Input Nilai | GET | `/api/student/nilai/pengampu/{mapel_id}/riwayat` | (baru) Ringkasan riwayat perubahan per siswa: nilai terkini, jumlah perubahan, waktu terakhir (K-05). Rincian nilai lama/baru/pengubah belum tersedia | guru-mapel | tombol Riwayat di Input Nilai |
 | Input Nilai | PUT | `/api/student/nilai/pengampu/{mapel_id}/bobot` | (baru) Panel Atur Bobot, total wajib 100 (K-03) | guru-mapel | fitur guru mapel - input nilai & Rekap |
 | Input Nilai | PUT | `/api/student/nilai/pengampu/{mapel_id}/konversi-perilaku` | (baru) Modal Konversi Nilai Perilaku A-E, diisi guru (K-04) | guru-mapel | fitur guru mapel - input nilai & Rekap |
 | Input Nilai | GET | `/api/student/nilai/pengampu/{mapel_id}/harian?semester=` | (baru) Daftar penilaian harian P1, P2, ... | guru-mapel | fitur guru mapel - input nilai & Rekap |
@@ -90,7 +91,7 @@ API perpindahan dibuat di Sprint 5 (K-42). Data perpindahan permanen, tanpa ubah
 
 | No | Pertanyaan | Dampak | Tanya ke |
 |---|---|---|---|
-| 1 | Format penomoran surat BK (T-01) | Sementara `nomor_surat` diisi manual dan `nomor_surat_usulan` di pratinjau selalu `null` | SMKN 1 Sigumpar lewat SA |
+| 1 | ~~Format penomoran surat BK (T-01)~~ **Diputuskan 8 Des (K-15):** nomor surat diisi manual oleh Guru BK (maks. 60 karakter) dan tidak boleh sama | – | – |
 | 2 | ~~Aturan akses BK~~ **Terjawab 30 Nov:** pemanggilan hanya dicatat Guru BK (K-13); pengembalian wajib disetujui Kepala Sekolah di sistem (K-14). Masih perlu dipastikan: apakah wali kelas tetap boleh **melihat** data BK siswa kelasnya? | `x-roles` GET endpoint BK | SA / PM |
 | 3 | Siapa yang boleh mencatat perpindahan PKL: hanya role `vokasi`? Siapa yang boleh melihat? | `x-roles` endpoint PKL | SA / PM |
 | 4 | ~~Siapa penandatangan surat BK di template?~~ **Usulan Sprint 6 (K-17):** keduanya. Guru BK = akun yang membuat surat; Kepala Sekolah = satu-satunya guru ber-hak akses Kepala Sekolah. Nama dan NIP diambil otomatis dari Data Guru | `penandatangan`, `kepala_sekolah`, `peringatan_penandatangan` di `DataSurat` | SA / PM (konfirmasi) |

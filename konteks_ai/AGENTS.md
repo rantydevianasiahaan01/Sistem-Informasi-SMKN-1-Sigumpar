@@ -7,6 +7,10 @@ anggota yang memakai AI di repo ini mendapat aturan dan konteks yang sama.
 > Asisten AI tidak berbagi ingatan antar-orang. Yang dibagikan adalah **file di repo
 > ini**. Jika ada keputusan baru, tulis di `docs/keputusan.md` lewat Pull Request
 > supaya AI semua anggota ikut tahu.
+>
+> Path `docs/keputusan.md` dan `docs/sprint/` di file ini relatif terhadap folder
+> `konteks_ai/`. Path `docs/api/`, `docs/arsitektur.md`, dan dokumen teknis lain ada di
+> folder `docs/` di root repo.
 
 ## 1. Proyek
 
@@ -15,6 +19,8 @@ ulang). Proyek Kolaborasi Semester 5 S1 Informatika IT Del 2026/2027, metode Scr
 
 - Sprint 4 (25 Nov – 1 Des 2026): **front end + sebagian back end/API** untuk modul
   **Input Nilai → BK → PKL** (urutan prioritas). Rincian: `docs/sprint/sprint-4.md`.
+- Sprint 5 (3 – 7 Des 2026): melengkapi fitur per peran, API perpindahan PKL, dan
+  verifikasi AC. Rincian: `docs/sprint/sprint-5.md`.
 - Bahasa: **Bahasa Indonesia** untuk teks UI, pesan error, komentar, commit, dan dokumen.
 
 ## 2. Arsitektur singkat
@@ -46,7 +52,7 @@ Dokumen wajib baca sebelum mengubah kode: `docs/arsitektur.md`, `docs/database.m
 | Butuh tahu | Baca |
 |---|---|
 | Keputusan & aturan bisnis yang sudah disepakati | `docs/keputusan.md` |
-| Rencana, PIC, branch, DoD Sprint 4 | `docs/sprint/sprint-4.md` |
+| Rencana, PIC, branch, DoD per sprint | `docs/sprint/sprint-4.md`, `docs/sprint/sprint-5.md` |
 | Kontrak API (endpoint, request/response, role) | `docs/api/` |
 | Bentuk tabel target (PDM v2, 3NF) | `database/v2/` (`pdm_smkn1_sigumpar_pg.dbml`, `README.md`) |
 | Tabel yang **sedang dipakai** sistem | `backend/<service>/init.sql` + `migration_*.sql` |
@@ -118,11 +124,19 @@ bisnis.
 - **Nilai Perilaku** A/B/C/D/E (Sangat baik … Sangat kurang). Nilai angka tiap predikat
   **diisi guru**; perilaku baru dihitung bila kelima konversinya terisi.
 - **Total bobot** komponen nilai = **100**.
-- **Akun** dibuat oleh **Tata Usaha**; 1 akun = 1 role (kecuali admin awal).
+- **Akun** dibuat oleh **Tata Usaha**; satu akun **boleh memegang lebih dari satu role**
+  (K-30, diperbarui 3 Des 2026). Admin awal dari `.env` memegang semua role.
   **Jadwal upacara** hanya dikelola Tata Usaha.
 - **Arsip surat** read-only setelah tersimpan; **audit log** hanya bisa ditambah.
 - **Sertifikat PKL** tidak dibuat sistem (diterbitkan tempat PKL).
-- Modul **BK** baru: role `bk` belum ada di sistem existing dan harus ditambahkan.
+- **Nomor surat BK** diisi manual oleh Guru BK (maks. 60 karakter) dan tidak boleh
+  sama dengan nomor yang sudah dipakai (K-15). Surat pengembalian
+  hanya terbit setelah disetujui Kepala Sekolah (K-19).
+- Modul **BK**: role `bk` (Guru BK). Pencatatan BK hanya oleh Guru BK; Kepala Sekolah,
+  Waka, dan Wali Kelas hanya melihat (K-13). Pengembalian siswa wajib disetujui Kepala
+  Sekolah dan tidak boleh diputuskan oleh akun pengajunya (K-14).
+- Siswa yang **dikembalikan permanen** tidak tampil di daftar siswa aktif (Input Nilai,
+  absensi, pencarian BK); datanya tetap tersimpan (K-16).
 
 ## 8. Menjalankan lokal
 

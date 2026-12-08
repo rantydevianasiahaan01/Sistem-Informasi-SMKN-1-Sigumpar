@@ -60,6 +60,38 @@ sebelum dicetak. Surat yang sudah diterbitkan disimpan sebagai **arsip read-only
 **K-12 · Nov 2026 · Berlaku · Definition of Done Mockup BK (Sprint 3)**
 Data BK **tidak punya tombol hapus** (anti-delete). Unggah lampiran maksimal **5 MB**.
 
+**K-13 · 30 Nov 2026 · Berlaku · Klien lewat SA (dicatat di `docs/api/daftar-endpoint.md`, pertanyaan terbuka no. 2)**
+Pencatatan BK (pemanggilan, pendampingan, pengembalian, lampiran, surat) **hanya oleh
+Guru BK** (role `bk`). Pemanggilan orang tua oleh wali kelas tidak dicatat di sistem.
+Kepala Sekolah dan Waka hanya **melihat** data BK. Wali kelas hanya melihat siswa kelas
+perwaliannya pada tahun ajaran aktif. *Bagian akses lihat wali kelas masih menunggu
+konfirmasi sekolah (T-04); kode sudah menerapkannya.*
+
+**K-14 · 30 Nov 2026 · Berlaku · Klien lewat SA (dicatat di `docs/api/daftar-endpoint.md`, pertanyaan terbuka no. 2); diperluas Sprint 5**
+Setiap pengembalian siswa (sementara maupun permanen) **wajib disetujui Kepala Sekolah
+di sistem**. Hanya role `kepala-sekolah` yang dapat menyetujui atau menolak; penolakan
+wajib disertai catatan; keputusan tidak dapat diubah. Form pengajuan tidak memiliki tombol
+Cetak Surat; surat pengembalian baru dapat diterbitkan setelah pengajuan disetujui.
+Sprint 5: akun yang mengajukan **tidak boleh memutuskan** pengajuannya sendiri (PR #27).
+
+
+**K-15 · 8 Des 2026 · Berlaku · Tim (menjawab T-01)**
+Nomor surat BK **diisi manual oleh Guru BK**, tidak dibuat otomatis oleh sistem. Klien
+menyatakan tidak ada ketentuan penomoran yang pasti, tetapi menurut tim nomor surat sekolah
+tetap punya struktur sendiri, sehingga Guru BK yang menuliskannya.
+- Isian nomor surat ada di form Pemanggilan dan Pengajuan Pengembalian, maksimal
+  60 karakter.
+- Nomor yang sudah dipakai tidak boleh dipakai lagi (409 "Nomor surat sudah dipakai").
+- Nomor yang sudah masuk arsip tidak berubah; cetak ulang memakai nomor yang sama.
+- Usulan penomoran otomatis 7 Des dibatalkan.
+
+**K-16 · 3 Des 2026 · Berlaku · Tim (Sprint 5, PR #21)**
+Siswa yang **dikembalikan permanen** (pengajuan disetujui Kepala Sekolah) berstatus
+`dikembalikan` di rombel tahun ajaran aktif. Siswa tersebut **tidak tampil** di daftar
+siswa aktif: Input Nilai, absensi, dan pencarian siswa BK. Datanya **tetap tersimpan**:
+Data Siswa Tata Usaha, rekap, laporan, dan riwayat BK yang sudah tercatat tetap memuatnya.
+Pengembalian sementara tidak mengubah status siswa.
+
 **K-17 · 8 Des 2026 · Usulan (menunggu konfirmasi PM/klien) · Tim (Sprint 6)**
 Surat BK ditandatangani **Guru BK** dan diketahui **Kepala Sekolah**. Nama dan **NIP**
 keduanya terisi otomatis dari **hak akses** di Data Guru, bukan diketik manual:
@@ -68,6 +100,10 @@ Guru BK = akun yang membuat surat; Kepala Sekolah = satu-satunya akun aktif ber-
 cukup pindahkan hak aksesnya di Data Guru. Jika tidak ada atau ada lebih dari satu
 Kepala Sekolah, nama dikosongkan dan pratinjau memberi peringatan (sistem tidak menebak).
 Surat yang sudah diterbitkan tetap memakai nama dan NIP saat diterbitkan (arsip read-only).
+
+**K-19 · 7 Des 2026 · Berlaku · Tim (menjawab T-05; dulu ditulis K-17 di dokumen uji)**
+Surat pengembalian siswa **hanya dapat diterbitkan setelah pengajuannya disetujui Kepala
+Sekolah**. Penerbitan untuk pengajuan berstatus Diajukan atau Ditolak dijawab 409.
 
 ## PKL
 
@@ -93,6 +129,12 @@ pengembang (`SEED_DEMO=true`), tidak di server sekolah.
 **K-31 · Nov 2026 · Berlaku · Klien/Tim**
 **Jadwal upacara** hanya bisa dikelola oleh **Tata Usaha**; role lain hanya melihat.
 
+## Lingkup
+
+**K-50 · 7 Des 2026 · Berlaku · Tim**
+REQ-017 (penyederhanaan tampilan Absensi Siswa) **tidak dikerjakan**. Halaman Absensi
+Siswa tetap seperti sistem existing. Bukti persetujuan klien dan dosen disimpan di Coda.
+
 ## Database & Proses
 
 **K-40 · 25 Nov 2026 · Berlaku · Tim (Sprint 3)**
@@ -111,3 +153,26 @@ kebutuhan, ketergantungan, risiko). API PKL dilanjutkan di Sprint 5.
 **K-43 · 26 Nov 2026 · Berlaku · PM**
 Tidak ada push langsung ke `main`. Semua perubahan lewat Pull Request; **hanya PM yang
 melakukan merge**. Dilarang `git push --force`. Lihat `CONTRIBUTING.md`.
+
+## Belum Diputuskan (T-xx)
+
+Hal di bawah ini belum disepakati. Kode boleh memakai perilaku sementara, tetapi acceptance
+criteria terkait tetap berstatus *Menunggu konfirmasi* sampai keputusannya ditulis sebagai K-xx.
+
+| Kode | Pertanyaan | Perilaku sementara di kode | AC terkait | Ditanyakan ke |
+|---|---|---|---|---|
+| T-01 (sisa) | Siapa penandatangan surat BK di template | Usulan K-17: Guru BK dan Kepala Sekolah, nama dan NIP otomatis dari Data Guru; menunggu konfirmasi PM/klien | AC-08-01 | Tim + sekolah |
+| T-07 | Apakah nomor surat wajib diisi sebelum surat dicetak | Boleh kosong; surat tercetak dengan nomor titik-titik | AC-08-08 | Tim |
+| T-08 | Apakah surat pendampingan/pembinaan juga perlu nomor surat | Form pendampingan tidak punya isian nomor | AC-08-08 | Tim + Guru BK |
+| T-04 | Apakah wali kelas boleh melihat data BK siswa kelas perwaliannya | Boleh melihat, tanpa mencatat | AC-BK-06 | Sekolah lewat SA |
+| – | Alur status pemanggilan dan kunci data berstatus Selesai (pemanggilan, pendampingan) | Alur Dijadwalkan → Hadir/Tidak Hadir/Dijadwal Ulang → Selesai; data Selesai tidak dapat diubah (409) | AC-01-05, AC-01-07, AC-02-06 | Tim + Guru BK |
+| – | Satu pengajuan pengembalian aktif per siswa | Ditolak (409) bila masih ada pengajuan Diajukan/Disetujui | AC-03-04 | Tim + Guru BK |
+| – | Guru boleh menghapus kolom penilaian harian | `DELETE /nilai/harian/{id}` tersedia | AC-05-07 | Tim + guru mapel |
+| – | Konversi perilaku wajib berurutan A ≥ B ≥ C ≥ D ≥ E | Ditolak (400) bila tidak berurutan | AC-05-12 | Tim + guru mapel |
+| – | Role yang boleh mencatat dan melihat perpindahan PKL | Catat: `vokasi`; lihat: `vokasi`, `kepala-sekolah`, `waka-sekolah` | AC-06-06 | SA / PM |
+| – | Siapa yang mengelola data orang tua/wali (PB-22): Tata Usaha lewat halaman sendiri, atau Guru BK lewat form BK | Guru BK menambah orang tua lewat `POST /bk/siswa/{id}/orang-tua`; belum ada halaman Tata Usaha dan kolom alamat | AC-22-01 | Sekolah lewat SA |
+| – | Isi halaman Riwayat Input Nilai: ringkasan per siswa, atau rincian setiap perubahan (komponen, nilai lama, nilai baru, pengubah, waktu) | Ringkasan per siswa; rincian sudah tersimpan di tabel `riwayat_nilai` | AC-05-17 | Tim + guru mapel |
+| – | Data apa yang dienkripsi di database (PB-17) | Belum ada enkripsi data selain password (scrypt) | AC-17-02 | Tim + dosen Kripto |
+
+Catatan: T-02 dan T-03 dirujuk di rencana Sprint 4 tetapi isinya tidak tercatat di repo.
+Tambahkan isinya atau tandai selesai.

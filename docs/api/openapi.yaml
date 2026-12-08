@@ -237,6 +237,66 @@ paths:
         '403': { $ref: '#/components/responses/TidakBerhak' }
         '404': { $ref: '#/components/responses/PengampuTidakAda' }
 
+  /api/student/nilai/pengampu/{mapel_id}/riwayat:
+    parameters:
+      - $ref: '#/components/parameters/MapelId'
+    get:
+      tags: [Input Nilai]
+      summary: (baru) Ringkasan riwayat perubahan nilai per siswa (halaman Riwayat dan Rekap)
+      description: |
+        Nilai terkini setiap siswa beserta jumlah perubahan dan waktu perubahan terakhir,
+        dihitung dari tabel `riwayat_nilai` (K-05). Setiap perubahan nilai lewat
+        `PUT /nilai/pengampu/{mapel_id}` mencatat komponen, nilai lama, nilai baru,
+        pengubah, dan waktu ke `riwayat_nilai`, tetapi endpoint ini hanya mengembalikan
+        ringkasannya. Rincian per perubahan (nilai lama, nilai baru, pengubah) belum
+        tersedia lewat API (lihat AC-05-17).
+      x-roles: [guru-mapel]
+      parameters:
+        - $ref: '#/components/parameters/SemesterWajib'
+        - $ref: '#/components/parameters/TahunAjaranId'
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Sukses'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          pengampu: { $ref: '#/components/schemas/Pengampu' }
+                          semester: { $ref: '#/components/schemas/Semester' }
+                          siswa:
+                            type: array
+                            items:
+                              allOf:
+                                - $ref: '#/components/schemas/BarisNilai'
+                                - type: object
+                                  properties:
+                                    nisn: { type: string }
+                                    nama_lengkap: { type: string }
+                                    jumlah_perubahan: { type: integer, description: Banyaknya baris riwayat_nilai untuk nilai ini }
+                                    terakhir_diubah: { type: string, format: date-time, nullable: true }
+              example:
+                success: true
+                message: Riwayat nilai
+                data:
+                  pengampu: { mapel_id: 12, nama_mapel: Informatika, kelas_id: 3, nama_kelas: X TKJ 1, tahun_ajaran_id: 1, tahun_ajaran: 2026/2027, jumlah_siswa: 32 }
+                  semester: ganjil
+                  siswa:
+                    - { siswa_id: 101, nisn: '0081234567', nama_lengkap: Andreas Sinaga, nilai_id: 55, tugas: 85, kuis: 85, uts: 78, uas: 82, praktik: 88, predikat_perilaku: B, rata_harian: null, nilai_perilaku: 85, nilai_akhir: 83.11, jumlah_perubahan: 2, terakhir_diubah: '2026-12-02T09:15:00Z' }
+        '400':
+          description: Semester tidak valid
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Gagal' }
+        '401': { $ref: '#/components/responses/BelumLogin' }
+        '403': { $ref: '#/components/responses/TidakBerhak' }
+        '404': { $ref: '#/components/responses/PengampuTidakAda' }
+
   /api/student/nilai/pengampu/{mapel_id}/konversi-perilaku:
     parameters:
       - $ref: '#/components/parameters/MapelId'
@@ -1115,7 +1175,7 @@ paths:
       description: |
         Isi tepat satu dari `pemanggilan_id`, `pendampingan_id`, `pengembalian_id`.
         Front end menyusun tampilan surat dari template dengan data ini.
-        **T-01:** nomor surat diisi manual oleh Guru BK (tanpa penomoran otomatis),
+        **K-15:** nomor surat diisi manual oleh Guru BK (tanpa penomoran otomatis),
         jadi `nomor_surat_usulan` selalu `null`.
         Untuk `pengembalian_id`, pratinjau boleh dibuka sebelum disetujui (untuk
         lampiran pengajuan), tetapi surat baru bisa diterbitkan setelah disetujui.
@@ -1172,7 +1232,7 @@ paths:
         bisa diubah atau dihapus (K-11).
         Surat pengembalian siswa (`pengembalian_id`) hanya bisa diterbitkan jika
         pengajuannya sudah **disetujui Kepala Sekolah** (K-14); jika belum, 409.
-        **T-01:** `nomor_surat` diisi manual oleh Guru BK (boleh kosong, tidak
+        **K-15:** `nomor_surat` diisi manual oleh Guru BK (boleh kosong, tidak
         boleh kembar, paling panjang 60 karakter).
       x-roles: [bk]
       requestBody:
@@ -1682,7 +1742,7 @@ components:
       properties:
         siswa_id: { type: integer }
         orang_tua_id: { type: integer, nullable: true, description: Harus orang tua siswa yang sama }
-        nomor_surat: { type: string, maxLength: 60, nullable: true, description: 'T-01: diisi manual oleh Guru BK' }
+        nomor_surat: { type: string, maxLength: 60, nullable: true, description: 'K-15: diisi manual oleh Guru BK' }
         tanggal_surat: { type: string, format: date, nullable: true }
         tanggal_panggilan: { type: string, format: date }
         jam: { type: string, example: '09:00', nullable: true, description: Format HH:MM }
@@ -1774,7 +1834,7 @@ components:
       properties:
         siswa_id: { type: integer }
         orang_tua_id: { type: integer, nullable: true }
-        nomor_surat: { type: string, maxLength: 60, nullable: true, description: 'T-01: diisi manual oleh Guru BK' }
+        nomor_surat: { type: string, maxLength: 60, nullable: true, description: 'K-15: diisi manual oleh Guru BK' }
         tanggal_pengajuan: { type: string, format: date, description: Default hari ini }
         jenis: { type: string, enum: [sementara, permanen] }
         tanggal_mulai: { type: string, format: date, nullable: true }
@@ -1830,7 +1890,7 @@ components:
       description: Data yang dipakai mengisi template surat
       properties:
         jenis_surat: { $ref: '#/components/schemas/JenisSurat' }
-        nomor_surat_usulan: { type: string, nullable: true, description: 'T-01: selalu null, nomor surat diisi manual' }
+        nomor_surat_usulan: { type: string, nullable: true, description: 'K-15: selalu null, nomor surat diisi manual' }
         sekolah:
           type: object
           properties:

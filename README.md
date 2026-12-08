@@ -35,3 +35,7 @@ Seluruh dokumen ada di [`docs/`](docs/):
 - [Struktur repo](docs/struktur-repo.md) — peta folder dan kode yang belum terpakai
 - [Database v2](database/v2/README.md) — skema baru hasil PDM v2 (Sprint 3): migration, seed, akun demo, uji
 - [Aturan kerja Git](CONTRIBUTING.md) — branch, commit, Pull Request, dan siapa yang boleh merge
+- [Spesifikasi API](docs/api/README.md) — `openapi.yaml` dan daftar endpoint
+- [Catatan keputusan](konteks_ai/docs/keputusan.md) — aturan bisnis yang sudah disepakati (K-xx) dan yang belum (T-xx)
+- [Rencana sprint](konteks_ai/docs/sprint/) — Sprint 4 dan Sprint 5
+- [Konteks untuk asisten AI](konteks_ai/AGENTS.md) — aturan yang dibaca asisten AI tim
