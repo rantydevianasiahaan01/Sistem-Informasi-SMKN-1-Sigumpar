@@ -1480,6 +1480,66 @@ const JENIS_SURAT_DARI_INDUK = {
   pengembalian_id: "pengembalian_siswa",
 };
 
+const nipAtauNull = (nip) => (typeof nip === "string" && nip.trim() ? nip.trim() : null);
+
+/**
+ * Nama dan NIP penandatangan surat diambil otomatis dari hak akses akun (K-17),
+ * jadi bila kepala sekolah atau Guru BK berganti, surat ikut berganti tanpa
+ * mengubah kode:
+ * - Guru BK: akun yang sedang membuat surat. NIP dari Data Guru yang terhubung
+ *   ke akun itu (users.guru_id).
+ * - Kepala Sekolah: satu-satunya akun aktif ber-role kepala-sekolah yang
+ *   terhubung ke Data Guru. Akun tanpa Data Guru (admin awal, akun demo) tidak
+ *   dihitung. Bila tidak ada atau lebih dari satu, sistem tidak menebak: nama
+ *   dikosongkan dan pratinjau memberi peringatan.
+ * Surat yang sudah diterbitkan menyimpan salinan nama dan NIP saat itu di
+ * arsip, jadi pergantian pejabat tidak mengubah surat lama.
+ */
+const ambilPenandatangan = async (konteks) => {
+  const [guruBk, kepsek] = await Promise.all([
+    pool.query(
+      `SELECT g.nip FROM users u LEFT JOIN guru g ON g.id = u.guru_id WHERE u.id = $1`,
+      [konteks.userId],
+    ),
+    pool.query(
+      `SELECT u.nama_lengkap, g.nip
+       FROM users u
+       JOIN user_roles ur ON ur.user_id = u.id
+       JOIN roles r ON r.id = ur.role_id AND r.nama = 'kepala-sekolah'
+       JOIN guru g ON g.id = u.guru_id
+       WHERE u.is_aktif = TRUE
+       ORDER BY u.nama_lengkap
+       LIMIT 2`,
+    ),
+  ]);
+
+  const peringatan = [];
+  const nipGuruBk = nipAtauNull(guruBk.rows[0]?.nip);
+  if (!nipGuruBk) {
+    peringatan.push("NIP Guru BK belum ada. Hubungkan akun ini ke Data Guru dan isi NIP-nya.");
+  }
+
+  let kepalaSekolah = null;
+  if (kepsek.rows.length === 1) {
+    kepalaSekolah = {
+      nama: kepsek.rows[0].nama_lengkap,
+      nip: nipAtauNull(kepsek.rows[0].nip),
+      jabatan: "Kepala Sekolah",
+    };
+    if (!kepalaSekolah.nip) peringatan.push("NIP Kepala Sekolah belum diisi di Data Guru.");
+  } else if (kepsek.rows.length === 0) {
+    peringatan.push("Belum ada guru dengan hak akses Kepala Sekolah di Data Guru. Nama Kepala Sekolah dikosongkan.");
+  } else {
+    peringatan.push("Lebih dari satu guru memegang hak akses Kepala Sekolah di Data Guru. Sisakan satu supaya nama Kepala Sekolah terisi.");
+  }
+
+  return {
+    penandatangan: { nama: konteks.namaLengkap, nip: nipGuruBk, jabatan: "Guru BK" },
+    kepala_sekolah: kepalaSekolah,
+    peringatan_penandatangan: peringatan,
+  };
+};
+
 /**
  * Susun data pengisi template untuk satu catatan BK. Hanya Guru BK yang
  * boleh membuat pratinjau dan menerbitkan surat (K-13).
@@ -1502,6 +1562,7 @@ const susunDataSurat = async (konteks, sumber) => {
   const { rows: ortu } = catatan.orang_tua_id
     ? await pool.query("SELECT id, nama, hubungan, no_hp FROM orang_tua WHERE id = $1", [catatan.orang_tua_id])
     : { rows: [] };
+  const penandatangan = await ambilPenandatangan(konteks);
 
   return {
     kolom,
@@ -1519,10 +1580,7 @@ const susunDataSurat = async (konteks, sumber) => {
       },
       orang_tua: ortu[0] || null,
       catatan,
-      penandatangan: {
-        nama: konteks.namaLengkap,
-        jabatan: "Guru BK",
-      },
+      ...penandatangan,
     },
   };
 };
@@ -1575,7 +1633,9 @@ exports.terbitkanSurat = async (req, res) => {
     throw createError(409, "Surat pengembalian baru bisa diterbitkan setelah disetujui kepala sekolah");
   }
 
-  const dataSurat = { ...surat.data, nomor_surat: nomorSurat, tanggal_surat: tanggalSurat };
+  // Peringatan hanya untuk pratinjau, tidak ikut disimpan di arsip.
+  const { peringatan_penandatangan: _peringatan, ...isiSurat } = surat.data;
+  const dataSurat = { ...isiSurat, nomor_surat: nomorSurat, tanggal_surat: tanggalSurat };
   const id = await dalamTransaksi(async (klien) => {
     const { rows } = await klien.query(
       `INSERT INTO arsip_surat_bk

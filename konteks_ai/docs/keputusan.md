@@ -60,6 +60,15 @@ sebelum dicetak. Surat yang sudah diterbitkan disimpan sebagai **arsip read-only
 **K-12 · Nov 2026 · Berlaku · Definition of Done Mockup BK (Sprint 3)**
 Data BK **tidak punya tombol hapus** (anti-delete). Unggah lampiran maksimal **5 MB**.
 
+**K-17 · 8 Des 2026 · Usulan (menunggu konfirmasi PM/klien) · Tim (Sprint 6)**
+Surat BK ditandatangani **Guru BK** dan diketahui **Kepala Sekolah**. Nama dan **NIP**
+keduanya terisi otomatis dari **hak akses** di Data Guru, bukan diketik manual:
+Guru BK = akun yang membuat surat; Kepala Sekolah = satu-satunya akun aktif ber-role
+`kepala-sekolah` yang terhubung ke Data Guru. Jika kepala sekolah atau Guru BK berganti,
+cukup pindahkan hak aksesnya di Data Guru. Jika tidak ada atau ada lebih dari satu
+Kepala Sekolah, nama dikosongkan dan pratinjau memberi peringatan (sistem tidak menebak).
+Surat yang sudah diterbitkan tetap memakai nama dan NIP saat diterbitkan (arsip read-only).
+
 ## PKL
 
 **K-20 · Nov 2026 · Berlaku · PB-07 dropped**
