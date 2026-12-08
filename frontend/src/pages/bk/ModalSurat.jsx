@@ -171,11 +171,22 @@ export default function ModalSurat({ terbuka, onTutup, induk, onTerbit }) {
             <div>
               <div className="text-xs text-gray-500">{data.penandatangan?.jabatan}</div>
               <div className="font-semibold text-gray-900">{data.penandatangan?.nama}</div>
+              <div className="text-xs text-gray-600">NIP. {data.penandatangan?.nip || "–"}</div>
             </div>
             <div>
-              <div className="text-xs text-gray-500">Mengetahui</div>
-              <div className="font-semibold text-gray-900">Kepala Sekolah{c.nama_pemutus ? ` · ${c.nama_pemutus}` : ""}</div>
+              <div className="text-xs text-gray-500">Mengetahui · Kepala Sekolah</div>
+              <div className="font-semibold text-gray-900">
+                {data.kepala_sekolah?.nama || c.nama_pemutus || "Belum ditentukan"}
+              </div>
+              {data.kepala_sekolah && <div className="text-xs text-gray-600">NIP. {data.kepala_sekolah.nip || "–"}</div>}
             </div>
+            {data.peringatan_penandatangan?.length > 0 && (
+              <ul className="text-xs text-amber-800 bg-amber-50 rounded-xl px-3 py-2.5 space-y-1 list-disc list-inside">
+                {data.peringatan_penandatangan.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+            )}
             <div>
               <div className="text-xs text-gray-500">Kertas</div>
               <div className="font-semibold text-gray-900">A4 Potret · 1 halaman</div>

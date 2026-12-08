@@ -1844,9 +1844,25 @@ components:
           description: Isi catatan BK sumber (bentuk sama dengan Pemanggilan / Pendampingan / Pengembalian)
         penandatangan:
           type: object
+          description: Guru BK yang membuat surat (akun yang login). NIP dari Data Guru yang terhubung ke akun (K-17).
           properties:
             nama: { type: string }
+            nip: { type: string, nullable: true, description: null bila akun belum terhubung ke Data Guru atau NIP kosong }
             jabatan: { type: string, example: Guru BK }
+        kepala_sekolah:
+          type: object
+          nullable: true
+          description: >
+            Satu-satunya akun aktif ber-role kepala-sekolah yang terhubung ke Data Guru (K-17).
+            null bila tidak ada atau lebih dari satu; lihat peringatan_penandatangan.
+          properties:
+            nama: { type: string }
+            nip: { type: string, nullable: true }
+            jabatan: { type: string, example: Kepala Sekolah }
+        peringatan_penandatangan:
+          type: array
+          description: Hanya di pratinjau, tidak disimpan di arsip. Contoh NIP kosong atau Kepala Sekolah belum ditentukan.
+          items: { type: string }
     ArsipSurat:
       type: object
       properties:

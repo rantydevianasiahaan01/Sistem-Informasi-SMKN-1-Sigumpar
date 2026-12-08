@@ -93,11 +93,12 @@ describe("API BK", () => {
     if (d.kta) await pool.query("DELETE FROM kelas_tahun_ajaran WHERE kelas_id IN (SELECT id FROM kelas WHERE nama_kelas LIKE 'UJI-BK%')");
     await pool.query("DELETE FROM kelas WHERE nama_kelas LIKE 'UJI-BK%'");
     await pool.query("DELETE FROM users WHERE username LIKE 'uji.api.%'");
+    await pool.query("DELETE FROM guru WHERE nip LIKE 'UJI-NIP-%'");
 
     const trigger = await satu("SELECT tgenabled FROM pg_trigger WHERE tgname = 'trg_arsip_surat_bk_read_only'");
     assert.equal(trigger.tgenabled, "O", "trigger read-only arsip harus aktif lagi");
     const sisa = await satu(
-      "SELECT (SELECT COUNT(*) FROM siswa WHERE nisn LIKE 'UJIBK%') + (SELECT COUNT(*) FROM users WHERE username LIKE 'uji.api.%') + (SELECT COUNT(*) FROM kelas WHERE nama_kelas LIKE 'UJI-BK%') AS n",
+      "SELECT (SELECT COUNT(*) FROM siswa WHERE nisn LIKE 'UJIBK%') + (SELECT COUNT(*) FROM users WHERE username LIKE 'uji.api.%') + (SELECT COUNT(*) FROM kelas WHERE nama_kelas LIKE 'UJI-BK%') + (SELECT COUNT(*) FROM guru WHERE nip LIKE 'UJI-NIP-%') AS n",
     );
     assert.equal(Number(sisa.n), 0, "Data uji harus bersih");
   });
@@ -247,6 +248,55 @@ describe("API BK", () => {
 
     await assert.rejects(pool.query("UPDATE arsip_surat_bk SET nomor_surat = 'x' WHERE id = $1", [d.ar]), "arsip tidak bisa diubah");
     await assert.rejects(pool.query("DELETE FROM arsip_surat_bk WHERE id = $1", [d.ar]), "arsip tidak bisa dihapus");
+  });
+
+  test("surat: nama dan NIP penandatangan otomatis dari hak akses (K-17)", async () => {
+    const pratinjau = async () => (await kirim("GET", `/surat/pratinjau?pemanggilan_id=${d.pm}`, T.BK)).body.data;
+
+    // Guru BK: akun yang membuat surat; NIP dari Data Guru yang terhubung
+    const awal = await pratinjau();
+    assert.equal(awal.penandatangan.nama, "Guru BK Uji");
+    assert.equal(awal.penandatangan.nip, null, "akun belum terhubung ke Data Guru");
+    assert.ok(awal.peringatan_penandatangan.some((p) => p.includes("NIP Guru BK")));
+    const guruBk = await satu("INSERT INTO guru (nip, nama_lengkap) VALUES ('UJI-NIP-BK', 'Guru BK Uji') RETURNING id");
+    await pool.query("UPDATE users SET guru_id = $1 WHERE id = $2", [guruBk.id, d.akun.bk]);
+    const bk = await pratinjau();
+    assert.equal(bk.penandatangan.nip, "UJI-NIP-BK");
+    assert.ok(!bk.peringatan_penandatangan.some((p) => p.includes("NIP Guru BK")));
+
+    // Kepala Sekolah: hanya akun aktif ber-role kepala-sekolah yang terhubung ke Data Guru.
+    // Uji tidak menyentuh akun asli; hasil yang diharapkan bergantung pada jumlah kepala
+    // sekolah asli yang sudah ada di database pengembangan.
+    const asli = Number((await satu(
+      `SELECT COUNT(*) AS n FROM users u
+       JOIN user_roles ur ON ur.user_id = u.id
+       JOIN roles r ON r.id = ur.role_id AND r.nama = 'kepala-sekolah'
+       JOIN guru g ON g.id = u.guru_id
+       WHERE u.is_aktif = TRUE AND u.username NOT LIKE 'uji.api.%'`,
+    )).n);
+    const guruKs = await satu("INSERT INTO guru (nip, nama_lengkap) VALUES ('UJI-NIP-KS', 'Kepsek Uji') RETURNING id");
+    await pool.query("UPDATE users SET guru_id = $1 WHERE id = $2", [guruKs.id, d.akun.kepsek]);
+    await pool.query("INSERT INTO user_roles (user_id, role_id) SELECT $1, id FROM roles WHERE nama = 'kepala-sekolah'", [d.akun.kepsek]);
+    const ks = await pratinjau();
+    if (asli === 0) {
+      assert.deepEqual(ks.kepala_sekolah, { nama: "Kepsek Uji", nip: "UJI-NIP-KS", jabatan: "Kepala Sekolah" });
+    } else {
+      assert.equal(ks.kepala_sekolah, null, "lebih dari satu kepala sekolah: sistem tidak menebak");
+      assert.ok(ks.peringatan_penandatangan.some((p) => p.includes("Lebih dari satu")));
+    }
+
+    // Kepala sekolah yang dinonaktifkan tidak dihitung lagi (pergantian pejabat)
+    await pool.query("UPDATE users SET is_aktif = FALSE WHERE id = $1", [d.akun.kepsek]);
+    const ganti = await pratinjau();
+    assert.notEqual(ganti.kepala_sekolah?.nama, "Kepsek Uji");
+    await pool.query("UPDATE users SET is_aktif = TRUE WHERE id = $1", [d.akun.kepsek]);
+
+    // Arsip menyimpan nama dan NIP saat diterbitkan, tanpa peringatan pratinjau
+    const ar = await kirim("POST", "/surat", T.BK, { pemanggilan_id: d.pm, tanggal_surat: "2026-11-28", nomor_surat: `UJI/K17/${Date.now()}` });
+    assert.equal(ar.status, 201);
+    assert.equal(ar.body.data.data_surat.penandatangan.nip, "UJI-NIP-BK");
+    assert.ok("kepala_sekolah" in ar.body.data.data_surat);
+    assert.equal(ar.body.data.data_surat.peringatan_penandatangan, undefined);
   });
 
   test("selesai dan riwayat aktivitas pengembalian", async () => {

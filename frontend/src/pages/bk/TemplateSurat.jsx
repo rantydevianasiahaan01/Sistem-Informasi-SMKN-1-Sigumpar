@@ -36,7 +36,7 @@ function TandaTangan({ daftar }) {
           <div>{p.jabatan},</div>
           <div style={{ height: 56 }} />
           <div style={{ fontWeight: 700, textDecoration: "underline" }}>{p.nama}</div>
-          {p.nip !== false && <div>NIP. ............................</div>}
+          {p.nip !== false && <div>NIP. {p.nip || "............................"}</div>}
         </div>
       ))}
     </div>
@@ -89,8 +89,8 @@ function IsiPemanggilan({ data }) {
       </p>
       <TandaTangan
         daftar={[
-          { atas: "Mengetahui,", jabatan: "Kepala Sekolah", nama: "[Nama Kepala Sekolah]" },
-          { atas: "", jabatan: data.penandatangan?.jabatan || "Guru BK", nama: data.penandatangan?.nama || "[Nama Guru BK]" },
+          { atas: "Mengetahui,", jabatan: "Kepala Sekolah", nama: data.kepala_sekolah?.nama || "[Nama Kepala Sekolah]", nip: data.kepala_sekolah?.nip },
+          { atas: "", jabatan: data.penandatangan?.jabatan || "Guru BK", nama: data.penandatangan?.nama || "[Nama Guru BK]", nip: data.penandatangan?.nip },
         ]}
       />
     </>
@@ -154,9 +154,15 @@ function IsiPengembalian({ data }) {
       <p>Demikian surat ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.</p>
       <TandaTangan
         daftar={[
-          { atas: "Mengetahui,", jabatan: "Kepala Sekolah", nama: c.nama_pemutus || "[Nama Kepala Sekolah]" },
+          {
+            atas: "Mengetahui,",
+            jabatan: "Kepala Sekolah",
+            // Arsip lama belum punya kepala_sekolah: tetap pakai nama pemutus.
+            nama: data.kepala_sekolah?.nama || c.nama_pemutus || "[Nama Kepala Sekolah]",
+            nip: data.kepala_sekolah?.nip,
+          },
           { atas: "Yang menerima,", jabatan: "Orang Tua/Wali", nama: ortu?.nama || "........................", nip: false },
-          { atas: "Hormat kami,", jabatan: data.penandatangan?.jabatan || "Guru BK", nama: data.penandatangan?.nama || "[Nama Guru BK]" },
+          { atas: "Hormat kami,", jabatan: data.penandatangan?.jabatan || "Guru BK", nama: data.penandatangan?.nama || "[Nama Guru BK]", nip: data.penandatangan?.nip },
         ]}
       />
     </>
