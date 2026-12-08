@@ -1,0 +1,70 @@
+name: Uji Back End dan Build Front End
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  uji-backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: uji_smkn1sigumpar
+        ports: [ "5432:5432" ]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      # Database sementara milik runner CI, bukan database sekolah.
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: uji_smkn1sigumpar
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Siapkan skema (init.sql + migration, urutan sama dengan docker compose)
+        env:
+          PGPASSWORD: postgres
+        run: |
+          for s in auth academic learning student vocational; do
+            for f in backend/$s-service/init.sql backend/$s-service/migration_*.sql; do
+              [ -f "$f" ] || continue
+              # Error GRANT ke role per service (auth_user, dst.) diabaikan, sama seperti start.sh
+              psql -q -h "$DB_HOST" -U "$DB_USER" -d "$DB_NAME" -f "$f" > /dev/null || true
+            done
+          done
+      - name: npm test per service
+        run: |
+          gagal=0
+          for s in academic auth student vocational; do
+            echo "::group::$s-service"
+            # npm install (bukan npm ci): package-lock auth-service belum sinkron dengan package.json
+            (cd backend/$s-service && npm install --no-audit --no-fund && npm test) || gagal=1
+            echo "::endgroup::"
+          done
+          exit $gagal
+
+  build-frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
