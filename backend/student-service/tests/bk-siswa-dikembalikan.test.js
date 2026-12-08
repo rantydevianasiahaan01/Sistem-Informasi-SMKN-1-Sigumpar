@@ -94,8 +94,8 @@ describe("Pencarian siswa BK: siswa dikembalikan permanen disembunyikan (K-16)",
   test("pengembalian permanen disetujui: siswa disembunyikan, yang lain tetap", async () => {
     await ajukanLaluPutuskan(d.siswa.permanenSetuju, "permanen", "disetujui");
     assert.deepEqual(await nisnDiPencarian(), ["UJIK16BK2", "UJIK16BK3", "UJIK16BK4", "UJIK16BK5"]);
-    // Pimpinan juga mendapat hasil yang sama.
-    assert.deepEqual(await nisnDiPencarian(T.KEPSEK), ["UJIK16BK2", "UJIK16BK3", "UJIK16BK4", "UJIK16BK5"]);
+    // K-18: pencarian siswa BK hanya untuk Guru BK.
+    assert.equal((await kirim("GET", "/siswa?cari=UJIK16BK&batas=50", T.KEPSEK)).status, 403);
   });
 
   test("data dan riwayat siswa yang dikembalikan tetap tersimpan", async () => {

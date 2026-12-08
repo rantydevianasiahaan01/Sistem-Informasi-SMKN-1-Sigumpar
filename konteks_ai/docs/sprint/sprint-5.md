@@ -15,8 +15,8 @@
   Selesai. Pengembalian permanen yang disetujui menyembunyikan siswa dari daftar siswa
   aktif, datanya tetap tersimpan (K-16). Akun pengaju tidak dapat memutuskan pengajuannya
   sendiri (K-14).
-- **Akses data BK:** hanya Guru BK yang mencatat. Kepala Sekolah, Waka, dan Wali Kelas hanya
-  melihat. Wali Kelas hanya melihat siswa kelas perwaliannya (K-13, T-04).
+- **Akses data BK:** data BK hanya untuk Guru BK. Waka dan Wali Kelas tidak punya akses;
+  Kepala Sekolah hanya membuka pengajuan pengembalian (K-18, jawaban sekolah 8 Des; mengganti S5-09).
 - **Perpindahan PKL:** Vokasi menambah lokasi baru → mencatat perpindahan (tanggal, alasan,
   penyetuju) → riwayat tersimpan permanen (K-21). Lokasi yang sudah tercatat di riwayat
   tidak dapat dihapus.

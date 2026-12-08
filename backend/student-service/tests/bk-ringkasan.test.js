@@ -1,6 +1,6 @@
 // Uji field `ringkasan` (jumlah per status) di endpoint daftar BK:
 // pemanggilan, pendampingan, dan pengembalian. Ringkasan memakai semua filter
-// daftar kecuali status, dan ikut batas wali kelas.
+// daftar kecuali status. Wali kelas tidak punya akses BK (K-18).
 // Data uji: akun "uji.rks.*", kelas "UJI-RKS ...", siswa NISN "UJIRKS..";
 // dihapus di akhir.
 const { describe, test, before, after } = require("node:test");
@@ -104,11 +104,7 @@ describe("Ringkasan daftar BK", () => {
     assert.equal(semua.body.ringkasan.total, semua.body.paging.total);
   });
 
-  test("wali kelas: ringkasan hanya siswa kelasnya", async () => {
-    const r = await kirim("GET", `/pemanggilan?siswa_id=${d.b}`, T.WALI);
-    assert.equal(r.status, 200);
-    assert.equal(r.body.ringkasan.total, 0, "siswa kelas lain tidak dihitung");
-    const sendiri = await kirim("GET", `/pemanggilan?siswa_id=${d.a}`, T.WALI);
-    assert.equal(sendiri.body.ringkasan.total, 3);
+  test("wali kelas tidak bisa membuka daftar BK (K-18)", async () => {
+    assert.equal((await kirim("GET", `/pemanggilan?siswa_id=${d.a}`, T.WALI)).status, 403);
   });
 });

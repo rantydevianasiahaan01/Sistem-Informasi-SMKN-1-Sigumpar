@@ -502,14 +502,15 @@ paths:
   # =====================================================================
   # BK (student-service). Tidak ada DELETE untuk data BK (K-12).
   # Pencatatan BK hanya oleh Guru BK; pemanggilan oleh wali kelas tidak dicatat
-  # di sistem (K-13). Wali kelas hanya MELIHAT siswa kelas perwaliannya pada
-  # tahun ajaran aktif; data siswa di luar itu dijawab 404.
+  # di sistem (K-13). Data BK hanya untuk Guru BK (K-18): wali kelas dan Waka
+  # ditolak 403. Kepala Sekolah hanya membuka pengajuan pengembalian, lampirannya,
+  # dan profil siswa yang diajukan, untuk memutuskan pengajuan (K-14).
   # =====================================================================
   /api/student/bk/siswa:
     get:
       tags: [BK - Pendukung]
       summary: (baru) Cari siswa aktif untuk form BK
-      x-roles: [bk, wali-kelas, kepala-sekolah, waka-sekolah]
+      x-roles: [bk]
       parameters:
         - { name: cari, in: query, required: false, schema: { type: string, maxLength: 100 }, description: Potongan nama atau NISN }
         - $ref: '#/components/parameters/Batas'
@@ -536,7 +537,7 @@ paths:
     get:
       tags: [BK - Pendukung]
       summary: (baru) Profil siswa, data orang tua, dan seluruh catatan BK-nya
-      x-roles: [bk, wali-kelas, kepala-sekolah, waka-sekolah]
+      x-roles: [bk, kepala-sekolah]
       responses:
         '200':
           description: Berhasil
@@ -616,7 +617,7 @@ paths:
     get:
       tags: [BK - Pemanggilan Orang Tua]
       summary: (baru) Riwayat pemanggilan orang tua
-      x-roles: [bk, wali-kelas, kepala-sekolah, waka-sekolah]
+      x-roles: [bk]
       parameters:
         - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/StatusPemanggilan' } }
         - { name: kategori, in: query, required: false, schema: { $ref: '#/components/schemas/KategoriBk' } }
@@ -681,7 +682,7 @@ paths:
     get:
       tags: [BK - Pemanggilan Orang Tua]
       summary: (baru) Detail pemanggilan
-      x-roles: [bk, wali-kelas, kepala-sekolah, waka-sekolah]
+      x-roles: [bk]
       responses:
         '200':
           description: Berhasil
@@ -742,7 +743,7 @@ paths:
     get:
       tags: [BK - Pendampingan & Pembinaan]
       summary: (baru) Riwayat pendampingan dan pembinaan
-      x-roles: [bk, wali-kelas, kepala-sekolah, waka-sekolah]
+      x-roles: [bk]
       parameters:
         - { name: status, in: query, required: false, schema: { type: string, enum: [masih_berjalan, selesai] } }
         - { name: jenis, in: query, required: false, schema: { $ref: '#/components/schemas/JenisPendampingan' } }
@@ -798,7 +799,7 @@ paths:
     get:
       tags: [BK - Pendampingan & Pembinaan]
       summary: (baru) Detail pendampingan
-      x-roles: [bk, wali-kelas, kepala-sekolah, waka-sekolah]
+      x-roles: [bk]
       responses:
         '200':
           description: Berhasil
@@ -846,7 +847,7 @@ paths:
     get:
       tags: [BK - Pengembalian Siswa]
       summary: (baru) Daftar pengajuan pengembalian (yang masih `diajukan` di atas)
-      x-roles: [bk, wali-kelas, kepala-sekolah, waka-sekolah]
+      x-roles: [bk, kepala-sekolah]
       parameters:
         - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/StatusPengembalian' } }
         - { name: jenis, in: query, required: false, schema: { type: string, enum: [sementara, permanen] } }
@@ -912,7 +913,7 @@ paths:
     get:
       tags: [BK - Pengembalian Siswa]
       summary: (baru) Detail pengembalian
-      x-roles: [bk, wali-kelas, kepala-sekolah, waka-sekolah]
+      x-roles: [bk, kepala-sekolah]
       responses:
         '200':
           description: Berhasil
@@ -965,7 +966,7 @@ paths:
         `terbitkan_surat_bk`, `pengembalian_selesai`. Dipakai ikon Riwayat di
         Riwayat Pengembalian (Figma "Guru BK · Riwayat · Riwayat Aktivitas").
         Hak akses sama dengan detail pengembalian.
-      x-roles: [bk, wali-kelas, kepala-sekolah, waka-sekolah]
+      x-roles: [bk, kepala-sekolah]
       responses:
         '200':
           description: Berhasil
@@ -1086,7 +1087,7 @@ paths:
       tags: [BK - Lampiran]
       summary: (baru) Daftar lampiran satu catatan BK
       description: Isi tepat satu dari `pemanggilan_id`, `pendampingan_id`, `pengembalian_id`.
-      x-roles: [bk, wali-kelas, kepala-sekolah, waka-sekolah]
+      x-roles: [bk, kepala-sekolah]
       parameters:
         - { name: pemanggilan_id, in: query, required: false, schema: { type: integer } }
         - { name: pendampingan_id, in: query, required: false, schema: { type: integer } }
@@ -1155,7 +1156,7 @@ paths:
       tags: [BK - Lampiran]
       summary: (baru) Unduh file lampiran
       description: File hanya bisa diambil lewat endpoint ini (dengan token), tidak lewat alamat statis `/uploads`.
-      x-roles: [bk, wali-kelas, kepala-sekolah, waka-sekolah]
+      x-roles: [bk, kepala-sekolah]
       responses:
         '200':
           description: Isi file
@@ -1204,7 +1205,7 @@ paths:
     get:
       tags: [BK - Surat]
       summary: (baru) Daftar arsip surat BK
-      x-roles: [bk, wali-kelas, kepala-sekolah, waka-sekolah]
+      x-roles: [bk]
       parameters:
         - $ref: '#/components/parameters/SiswaIdFilter'
         - { name: jenis_surat, in: query, required: false, schema: { $ref: '#/components/schemas/JenisSurat' } }
@@ -1279,7 +1280,7 @@ paths:
     get:
       tags: [BK - Surat]
       summary: (baru) Detail arsip surat (untuk cetak ulang)
-      x-roles: [bk, wali-kelas, kepala-sekolah, waka-sekolah]
+      x-roles: [bk]
       responses:
         '200':
           description: Berhasil
@@ -1532,7 +1533,7 @@ components:
       type: object
       description: |
         Jumlah per status untuk kartu ringkasan. Memakai semua filter daftar
-        (kategori, siswa, periode, batas wali kelas) KECUALI `status`, dan tidak
+        (kategori, siswa, periode) KECUALI `status`, dan tidak
         dibatasi `batas`/`halaman`. Semua status selalu ada (0 bila kosong).
       properties:
         dijadwalkan: { type: integer, example: 2 }

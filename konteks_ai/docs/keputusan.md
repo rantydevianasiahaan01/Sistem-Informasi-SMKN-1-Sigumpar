@@ -63,9 +63,7 @@ Data BK **tidak punya tombol hapus** (anti-delete). Unggah lampiran maksimal **5
 **K-13 · 30 Nov 2026 · Berlaku · Klien lewat SA (dicatat di `docs/api/daftar-endpoint.md`, pertanyaan terbuka no. 2)**
 Pencatatan BK (pemanggilan, pendampingan, pengembalian, lampiran, surat) **hanya oleh
 Guru BK** (role `bk`). Pemanggilan orang tua oleh wali kelas tidak dicatat di sistem.
-Kepala Sekolah dan Waka hanya **melihat** data BK. Wali kelas hanya melihat siswa kelas
-perwaliannya pada tahun ajaran aktif. *Bagian akses lihat wali kelas masih menunggu
-konfirmasi sekolah (T-04); kode sudah menerapkannya.*
+Akses lihat diatur K-18: data BK hanya untuk Guru BK.
 
 **K-14 · 30 Nov 2026 · Berlaku · Klien lewat SA (dicatat di `docs/api/daftar-endpoint.md`, pertanyaan terbuka no. 2); diperluas Sprint 5**
 Setiap pengembalian siswa (sementara maupun permanen) **wajib disetujui Kepala Sekolah
@@ -101,6 +99,16 @@ cukup pindahkan hak aksesnya di Data Guru. Jika tidak ada atau ada lebih dari sa
 Kepala Sekolah, nama dikosongkan dan pratinjau memberi peringatan (sistem tidak menebak).
 Surat yang sudah diterbitkan tetap memakai nama dan NIP saat diterbitkan (arsip read-only).
 
+**K-18 · 8 Des 2026 · Berlaku · Klien (sekolah), menjawab T-04**
+Data BK **hanya untuk Guru BK**. Saat ditanya "apakah wali kelas bisa melihat data BK
+siswa walinya?", sekolah menjawab "Tidak, Guru BK saja." Tim menegaskan bahwa Waka juga
+tidak boleh melihat. Menu dan halaman BK tidak tampil untuk wali kelas dan Waka, dan semua
+endpoint BK menjawab 403 untuk role `wali-kelas` dan `waka-sekolah`.
+Pengecualian (asumsi tim, belum ditanyakan ke sekolah): Kepala Sekolah tetap bisa membuka
+pengajuan pengembalian, lampirannya, dan profil siswa yang diajukan, karena harus
+memutuskan pengajuan itu (K-14). Data BK lain (pemanggilan, pendampingan, arsip surat,
+pencarian siswa) ditolak untuk Kepala Sekolah.
+
 **K-19 · 7 Des 2026 · Berlaku · Tim (menjawab T-05; dulu ditulis K-17 di dokumen uji)**
 Surat pengembalian siswa **hanya dapat diterbitkan setelah pengajuannya disetujui Kepala
 Sekolah**. Penerbitan untuk pengajuan berstatus Diajukan atau Ditolak dijawab 409.
@@ -135,6 +143,13 @@ pengembang (`SEED_DEMO=true`), tidak di server sekolah.
 REQ-017 (penyederhanaan tampilan Absensi Siswa) **tidak dikerjakan**. Halaman Absensi
 Siswa tetap seperti sistem existing. Bukti persetujuan klien dan dosen disimpan di Coda.
 
+**K-51 · 8 Des 2026 · Berlaku · Tim (PM)**
+PB-22 (data orang tua/wali dikelola Tata Usaha) **dibatalkan**. Data orang tua/wali siswa
+dimasukkan manual oleh **Guru BK** langsung dari form BK
+(`POST /api/student/bk/siswa/{id}/orang-tua`) dan hanya dipakai di modul BK (K-18). Tidak
+ada halaman Tata Usaha untuk data orang tua. Aturan orang tua masuk ke PB-21 (AC-BK-09 s.d.
+AC-BK-12).
+
 ## Database & Proses
 
 **K-40 · 25 Nov 2026 · Berlaku · Tim (Sprint 3)**
@@ -164,13 +179,11 @@ criteria terkait tetap berstatus *Menunggu konfirmasi* sampai keputusannya ditul
 | T-01 (sisa) | Siapa penandatangan surat BK di template | Usulan K-17: Guru BK dan Kepala Sekolah, nama dan NIP otomatis dari Data Guru; menunggu konfirmasi PM/klien | AC-08-01 | Tim + sekolah |
 | T-07 | Apakah nomor surat wajib diisi sebelum surat dicetak | Boleh kosong; surat tercetak dengan nomor titik-titik | AC-08-08 | Tim |
 | T-08 | Apakah surat pendampingan/pembinaan juga perlu nomor surat | Form pendampingan tidak punya isian nomor | AC-08-08 | Tim + Guru BK |
-| T-04 | Apakah wali kelas boleh melihat data BK siswa kelas perwaliannya | Boleh melihat, tanpa mencatat | AC-BK-06 | Sekolah lewat SA |
 | – | Alur status pemanggilan dan kunci data berstatus Selesai (pemanggilan, pendampingan) | Alur Dijadwalkan → Hadir/Tidak Hadir/Dijadwal Ulang → Selesai; data Selesai tidak dapat diubah (409) | AC-01-05, AC-01-07, AC-02-06 | Tim + Guru BK |
 | – | Satu pengajuan pengembalian aktif per siswa | Ditolak (409) bila masih ada pengajuan Diajukan/Disetujui | AC-03-04 | Tim + Guru BK |
 | – | Guru boleh menghapus kolom penilaian harian | `DELETE /nilai/harian/{id}` tersedia | AC-05-07 | Tim + guru mapel |
 | – | Konversi perilaku wajib berurutan A ≥ B ≥ C ≥ D ≥ E | Ditolak (400) bila tidak berurutan | AC-05-12 | Tim + guru mapel |
 | – | Role yang boleh mencatat dan melihat perpindahan PKL | Catat: `vokasi`; lihat: `vokasi`, `kepala-sekolah`, `waka-sekolah` | AC-06-06 | SA / PM |
-| – | Siapa yang mengelola data orang tua/wali (PB-22): Tata Usaha lewat halaman sendiri, atau Guru BK lewat form BK | Guru BK menambah orang tua lewat `POST /bk/siswa/{id}/orang-tua`; belum ada halaman Tata Usaha dan kolom alamat | AC-22-01 | Sekolah lewat SA |
 | – | Isi halaman Riwayat Input Nilai: ringkasan per siswa, atau rincian setiap perubahan (komponen, nilai lama, nilai baru, pengubah, waktu) | Ringkasan per siswa; rincian sudah tersimpan di tabel `riwayat_nilai` | AC-05-17 | Tim + guru mapel |
 | – | Data apa yang dienkripsi di database (PB-17) | Belum ada enkripsi data selain password (scrypt) | AC-17-02 | Tim + dosen Kripto |
 

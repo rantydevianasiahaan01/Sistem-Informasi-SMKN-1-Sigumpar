@@ -103,7 +103,7 @@ describe("API BK", () => {
     assert.equal(Number(sisa.n), 0, "Data uji harus bersih");
   });
 
-  test("akses dan pencarian siswa: 401 Indonesia, role lain 403, paging, wali hanya kelasnya", async () => {
+  test("akses dan pencarian siswa: 401 Indonesia, role lain 403, paging, wali kelas ditolak (K-18)", async () => {
     const tanpa = await kirim("GET", "/siswa");
     assert.equal(tanpa.status, 401);
     assert.equal(tanpa.body.message, "Belum login: token tidak ditemukan");
@@ -113,12 +113,22 @@ describe("API BK", () => {
     assert.equal(bk.status, 200);
     for (const k of ["halaman", "batas", "total"]) assert.ok(k in bk.body.paging, `paging.${k} ada`);
 
-    const wali = await kirim("GET", "/siswa?batas=200", T.WALI);
-    assert.equal(wali.status, 200);
-    const nisn = wali.body.data.map((s) => s.nisn);
-    assert.ok(nisn.includes("UJIBK001"), "wali melihat siswa kelasnya");
-    assert.ok(!nisn.includes("UJIBK009"), "wali tidak melihat siswa kelas lain");
-    assert.equal((await kirim("GET", `/siswa/${d.l}`, T.WALI)).status, 404);
+    // K-18: wali kelas tidak punya akses ke data BK, termasuk siswa kelasnya sendiri.
+    assert.equal((await kirim("GET", "/siswa?batas=200", T.WALI)).status, 403);
+    assert.equal((await kirim("GET", `/siswa/${d.a}`, T.WALI)).status, 403);
+    assert.equal((await kirim("GET", "/pemanggilan", T.WALI)).status, 403);
+    assert.equal((await kirim("GET", "/pendampingan", T.WALI)).status, 403);
+    assert.equal((await kirim("GET", "/pengembalian", T.WALI)).status, 403);
+    assert.equal((await kirim("GET", "/surat", T.WALI)).status, 403);
+    // K-18: Waka tidak punya akses BK sama sekali.
+    for (const jalur of ["/siswa", `/siswa/${d.a}`, "/pemanggilan", "/pendampingan", "/pengembalian", "/surat"]) {
+      assert.equal((await kirim("GET", jalur, T.WAKA)).status, 403, `Waka ${jalur}`);
+    }
+    // Kepala Sekolah: data BK selain pengajuan pengembalian ditolak.
+    for (const jalur of ["/siswa", "/pemanggilan", "/pendampingan", "/surat"]) {
+      assert.equal((await kirim("GET", jalur, T.KEPSEK)).status, 403, `Kepsek ${jalur}`);
+    }
+    assert.equal((await kirim("GET", "/pengembalian", T.KEPSEK)).status, 200, "Kepsek: daftar pengajuan pengembalian");
   });
 
   test("orang tua: hanya Guru BK, dipakai ulang bila nama sama, validasi", async () => {
@@ -158,12 +168,12 @@ describe("API BK", () => {
     assert.equal((await kirim("PUT", `/pemanggilan/${d.pm}`, T.BK, { tempat: "Aula" })).status, 409, "terkunci setelah selesai");
   });
 
-  test("pendampingan: hanya Guru BK membuat, wali boleh melihat kelasnya", async () => {
+  test("pendampingan: hanya Guru BK membuat, wali kelas tidak bisa melihat (K-18)", async () => {
     const pd = await kirim("POST", "/pendampingan", T.BK, { siswa_id: d.a, jenis: "pembinaan", tanggal: "2026-12-02", topik: "Kedisiplinan" });
     assert.equal(pd.status, 201);
     d.pd = pd.body.data.id;
     assert.equal((await kirim("POST", "/pendampingan", T.WALI, { siswa_id: d.a, jenis: "pembinaan", tanggal: "2026-12-02", topik: "x" })).status, 403);
-    assert.equal((await kirim("GET", `/pendampingan/${d.pd}`, T.WALI)).status, 200);
+    assert.equal((await kirim("GET", `/pendampingan/${d.pd}`, T.WALI)).status, 403);
   });
 
   test("pengembalian: keputusan hanya Kepala Sekolah (K-14, AC-09-07)", async () => {
@@ -218,8 +228,10 @@ describe("API BK", () => {
     const lp = await unggah(T.BK, PDF, "surat.pdf", "application/pdf", induk);
     assert.equal(lp.status, 201);
     const unduh = await fetch(`${alamat}${AWALAN}/lampiran/${lp.body.data.id}`, { headers: { Authorization: `Bearer ${T.WALI}` } });
-    assert.equal(unduh.status, 200, "wali boleh mengunduh lampiran siswa kelasnya");
-    assert.ok(Buffer.from(await unduh.arrayBuffer()).equals(PDF), "isi unduhan sama persis");
+    assert.equal(unduh.status, 403, "K-18: wali kelas tidak boleh mengunduh lampiran BK");
+    const unduhBk = await fetch(`${alamat}${AWALAN}/lampiran/${lp.body.data.id}`, { headers: { Authorization: `Bearer ${T.BK}` } });
+    assert.equal(unduhBk.status, 200);
+    assert.ok(Buffer.from(await unduhBk.arrayBuffer()).equals(PDF), "isi unduhan sama persis");
     assert.equal((await kirim("DELETE", `/lampiran/${lp.body.data.id}`, T.BK)).status, 404, "tidak ada hapus");
   });
 
@@ -243,8 +255,9 @@ describe("API BK", () => {
     d.ar = ar.body.data.id;
     assert.equal((await kirim("POST", "/surat", T.BK, { pemanggilan_id: d.pm, tanggal_surat: "2026-11-27", nomor_surat: nomor })).status, 409, "nomor surat kembar");
     assert.equal((await kirim("POST", "/surat", T.BK, { pengembalian_id: d.pg, tanggal_surat: "2026-12-01" })).status, 201, "surat pengembalian setelah disetujui");
-    assert.equal((await kirim("GET", `/surat?siswa_id=${d.a}`, T.KEPSEK)).status, 200);
-    assert.equal((await kirim("GET", `/surat/${d.ar}`, T.WALI)).status, 200);
+    assert.equal((await kirim("GET", `/surat?siswa_id=${d.a}`, T.KEPSEK)).status, 403, "K-18: arsip surat hanya Guru BK");
+    assert.equal((await kirim("GET", `/surat/${d.ar}`, T.WAKA)).status, 403, "K-18: Waka ditolak");
+    assert.equal((await kirim("GET", `/surat/${d.ar}`, T.WALI)).status, 403);
 
     await assert.rejects(pool.query("UPDATE arsip_surat_bk SET nomor_surat = 'x' WHERE id = $1", [d.ar]), "arsip tidak bisa diubah");
     await assert.rejects(pool.query("DELETE FROM arsip_surat_bk WHERE id = $1", [d.ar]), "arsip tidak bisa dihapus");
@@ -309,8 +322,8 @@ describe("API BK", () => {
       ["ajukan_pengembalian", "pengembalian_disetujui", "terbitkan_surat_bk", "pengembalian_selesai"],
     );
     assert.equal((await kirim("GET", `/pengembalian/${d.pg}/riwayat`, T.KEPSEK)).status, 200);
-    assert.equal((await kirim("GET", `/pengembalian/${d.pg}/riwayat`, T.WALI)).status, 200, "wali: siswa kelasnya");
-    assert.equal((await kirim("GET", `/pengembalian/${d.pgL}/riwayat`, T.WALI)).status, 404, "wali: kelas lain");
+    assert.equal((await kirim("GET", `/pengembalian/${d.pg}/riwayat`, T.WALI)).status, 403, "K-18: wali kelas ditolak");
+    assert.equal((await kirim("GET", `/pengembalian/${d.pgL}/riwayat`, T.WALI)).status, 403, "K-18: wali kelas ditolak");
     assert.equal((await kirim("GET", `/pengembalian/${d.pg}/riwayat`, T.GURU)).status, 403);
     assert.equal((await kirim("GET", "/pengembalian/999999999/riwayat", T.BK)).status, 404);
   });

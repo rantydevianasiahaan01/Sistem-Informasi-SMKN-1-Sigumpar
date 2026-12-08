@@ -9,27 +9,22 @@ const { createError } = require("../middleware/errorHandler");
  * Skema: tabel existing + migration_004_sprint4_bk.sql dan tabel orang_tua
  * (academic migration_004), sesuai K-41.
  *
- * Aturan akses (K-13, K-14; lihat docs/keputusan.md):
- *   bk                          : satu-satunya yang membuat dan mengubah catatan,
- *                                 lampiran, dan surat BK; lihat semua
- *   wali-kelas                  : hanya melihat siswa di kelas perwaliannya
- *                                 (tahun ajaran aktif); pemanggilan oleh wali
- *                                 kelas tidak dicatat di sistem (K-13)
- *   kepala-sekolah              : lihat semua; satu-satunya yang memutuskan
- *                                 pengajuan pengembalian (K-14)
- *   waka-sekolah                : lihat semua
- *   role lain                   : ditolak
+ * Aturan akses (K-13, K-14, K-18; lihat docs/keputusan.md):
+ *   bk                          : satu-satunya yang membuat, mengubah, dan
+ *                                 melihat catatan, lampiran, dan surat BK
+ *   kepala-sekolah              : hanya untuk memutuskan pengajuan pengembalian
+ *                                 (K-14): daftar/detail/riwayat pengembalian,
+ *                                 lampiran pengembalian, dan profil siswa yang
+ *                                 diajukan. Data BK lain ditolak (K-18).
+ *   wali-kelas, waka-sekolah,
+ *   role lain                   : ditolak 403 (K-18, jawaban sekolah 8 Des 2026)
  *
  * Semua pembuatan dan perubahan dicatat ke audit_log (catatan PDM: "log BK
  * memakai audit_log"). Tidak ada penghapusan data BK, lampiran, maupun arsip
  * surat (K-11, K-12).
- *
- * Wali kelas dikenali dari kelas_tahun_ajaran.wali_kelas_id (tahun ajaran
- * aktif) atau kelas.wali_kelas_id, keduanya berisi id akun (UUID).
  */
 
 const SERVICE = "student-service";
-const PERAN_PIMPINAN = ["kepala-sekolah", "waka-sekolah"];
 
 const KATEGORI_BK = ["akademik", "kedisiplinan", "kehadiran", "perilaku", "lainnya"];
 const STATUS_PANGGILAN = ["dijadwalkan", "hadir", "tidak_hadir", "dijadwal_ulang", "selesai"];
@@ -98,7 +93,7 @@ const parseJam = (nilai) => {
 // ─── Identitas dan hak akses ─────────────────────────────────────
 
 /**
- * Peran BK akun yang login: "bk", "pimpinan", atau "wali".
+ * Peran BK akun yang login: "bk" atau "kepsek". Role lain ditolak (K-18).
  * Satu akun v2 hanya punya satu role, tetapi token bisa membawa beberapa;
  * yang paling luas yang dipakai.
  */
@@ -109,9 +104,8 @@ const ambilKonteks = async (req) => {
   const roles = req.user?.realm_access?.roles || [];
   let peran = null;
   if (roles.includes("bk")) peran = "bk";
-  else if (roles.some((r) => PERAN_PIMPINAN.includes(r))) peran = "pimpinan";
-  else if (roles.includes("wali-kelas")) peran = "wali";
-  if (!peran) throw createError(403, "Role ini tidak memiliki akses ke modul BK");
+  else if (roles.includes("kepala-sekolah")) peran = "kepsek";
+  if (!peran) throw createError(403, "Data BK hanya dapat diakses oleh Guru BK");
 
   const { rows } = await pool.query(
     "SELECT username, nama_lengkap FROM users WHERE id = $1 AND is_aktif = TRUE",
@@ -128,31 +122,6 @@ const ambilKonteks = async (req) => {
   };
 };
 
-// Kelas perwalian akun ini: dari rombel tahun ajaran aktif atau dari kolom
-// wali kelas di tabel kelas.
-const SUBQUERY_KELAS_WALI = (param) => `
-  SELECT kta.kelas_id
-  FROM kelas_tahun_ajaran kta
-  JOIN tahun_ajaran ta ON ta.id = kta.tahun_ajaran_id AND ta.is_active = TRUE
-  WHERE kta.wali_kelas_id = ${param}::uuid
-  UNION
-  SELECT k.id FROM kelas k WHERE k.wali_kelas_id = ${param}::uuid
-`;
-
-// Siswa di kelas perwalian itu. Dibaca dari siswa.kelas_id dan dari rombel
-// tahun ajaran aktif. Siswa yang dikembalikan permanen tetap terlihat oleh
-// wali kelasnya supaya riwayat BK-nya tidak hilang.
-const SUBQUERY_SISWA_WALI = (param) => `
-  SELECT s.id FROM siswa s WHERE s.kelas_id IN (${SUBQUERY_KELAS_WALI(param)})
-  UNION
-  SELECT skta.siswa_id
-  FROM siswa_kelas_tahun_ajaran skta
-  JOIN kelas_tahun_ajaran kta ON kta.id = skta.kelas_tahun_ajaran_id
-  JOIN tahun_ajaran ta ON ta.id = kta.tahun_ajaran_id AND ta.is_active = TRUE
-  WHERE kta.kelas_id IN (${SUBQUERY_KELAS_WALI(param)})
-    AND skta.status IN ('aktif', 'dikembalikan')
-`;
-
 // Siswa yang sudah dikembalikan permanen pada tahun ajaran aktif.
 const SUBQUERY_SISWA_DIKEMBALIKAN = `
   SELECT skta.siswa_id
@@ -168,22 +137,22 @@ const SUBQUERY_SISWA_DIKEMBALIKAN = `
  */
 const pastikanAksesSiswa = async (konteks, siswaId) => {
   const params = [siswaId];
-  let filter = "";
-  if (konteks.peran === "wali") {
-    params.push(konteks.userId);
-    filter = `AND s.id IN (${SUBQUERY_SISWA_WALI("$2")})`;
-  }
   const { rows } = await pool.query(
-    `SELECT s.id FROM siswa s WHERE s.id = $1 ${filter}`,
+    `SELECT s.id FROM siswa s WHERE s.id = $1`,
     params,
   );
   if (rows.length === 0) throw createError(404, "Siswa tidak ditemukan");
 };
 
-// K-13: pencatatan BK hanya oleh Guru BK. Wali kelas dan pimpinan hanya melihat.
+// K-18: data BK selain pengajuan pengembalian hanya untuk Guru BK.
+const pastikanHanyaBk = (konteks) => {
+  if (konteks.peran !== "bk") throw createError(403, "Data BK hanya dapat diakses oleh Guru BK");
+};
+
+// K-13: pencatatan BK hanya oleh Guru BK.
 const pastikanBolehMenulis = (konteks) => {
-  if (konteks.peran === "pimpinan") {
-    throw createError(403, "Kepala sekolah dan wakil hanya dapat melihat catatan ini");
+  if (konteks.peran === "kepsek") {
+    throw createError(403, "Kepala Sekolah hanya dapat memutuskan pengajuan pengembalian");
   }
   if (konteks.peran !== "bk") {
     throw createError(403, "Pencatatan BK hanya dapat dilakukan oleh Guru BK");
@@ -253,8 +222,8 @@ const parsePaging = (query) => {
 
 /**
  * Jumlah per status untuk kartu ringkasan di atas tabel daftar BK.
- * Memakai filter yang sama dengan daftar (periode, siswa, kategori/jenis, dan
- * batas wali kelas), KECUALI filter status, supaya setiap kartu tetap
+ * Memakai filter yang sama dengan daftar (periode, siswa, kategori/jenis),
+ * KECUALI filter status, supaya setiap kartu tetap
  * menunjukkan jumlahnya saat salah satu status sedang dipilih.
  * Hasil: { <status>: n, ..., total: n }, status yang tidak ada bernilai 0.
  */
@@ -281,10 +250,11 @@ const JOIN_KELAS_AKTIF = (aliasSiswa) => `
 
 /**
  * GET /api/student/bk/siswa?cari=&batas=&halaman=
- * Siswa aktif tahun ajaran aktif. Wali kelas hanya melihat kelasnya.
+ * Siswa aktif tahun ajaran aktif. Hanya Guru BK (K-18).
  */
 exports.cariSiswa = async (req, res) => {
   const konteks = await ambilKonteks(req);
+  pastikanHanyaBk(konteks);
   const { batas, offset, halaman } = parsePaging(req.query);
   const cari = parseTeks(req.query.cari, "cari", { maks: 100 });
 
@@ -293,10 +263,6 @@ exports.cariSiswa = async (req, res) => {
   if (cari) {
     params.push(`%${cari}%`);
     syarat.push(`(s.nama_lengkap ILIKE $${params.length} OR s.nisn ILIKE $${params.length})`);
-  }
-  if (konteks.peran === "wali") {
-    params.push(konteks.userId);
-    syarat.push(`s.id IN (${SUBQUERY_SISWA_WALI(`$${params.length}`)})`);
   }
   const where = syarat.join(" AND ");
   const { rows: hitung } = await pool.query(
@@ -462,12 +428,7 @@ const SELECT_PEMANGGILAN = `
 
 const ambilPemanggilan = async (konteks, id) => {
   const params = [id];
-  let filter = "";
-  if (konteks.peran === "wali") {
-    params.push(konteks.userId);
-    filter = `AND p.siswa_id IN (${SUBQUERY_SISWA_WALI("$2")})`;
-  }
-  const { rows } = await pool.query(`${SELECT_PEMANGGILAN} WHERE p.id = $1 ${filter}`, params);
+  const { rows } = await pool.query(`${SELECT_PEMANGGILAN} WHERE p.id = $1`, params);
   if (rows.length === 0) throw createError(404, "Pemanggilan tidak ditemukan");
   return rows[0];
 };
@@ -477,6 +438,7 @@ const ambilPemanggilan = async (konteks, id) => {
  */
 exports.daftarPemanggilan = async (req, res) => {
   const konteks = await ambilKonteks(req);
+  pastikanHanyaBk(konteks);
   const { batas, offset, halaman } = parsePaging(req.query);
 
   const params = [];
@@ -490,10 +452,6 @@ exports.daftarPemanggilan = async (req, res) => {
   if (req.query.siswa_id) tambah("p.siswa_id = ?", parseIdPositif(req.query.siswa_id, "siswa_id"));
   if (req.query.dari) tambah("p.tanggal_panggilan >= ?", parseTanggal(req.query.dari, "dari"));
   if (req.query.sampai) tambah("p.tanggal_panggilan <= ?", parseTanggal(req.query.sampai, "sampai"));
-  if (konteks.peran === "wali") {
-    params.push(konteks.userId);
-    syarat.push(`p.siswa_id IN (${SUBQUERY_SISWA_WALI(`$${params.length}`)})`);
-  }
 
   // Ringkasan memakai semua filter kecuali status.
   const whereRingkasan = syarat.length ? `WHERE ${syarat.join(" AND ")}` : "";
@@ -523,6 +481,7 @@ exports.daftarPemanggilan = async (req, res) => {
 /** GET /api/student/bk/pemanggilan/:id */
 exports.detailPemanggilan = async (req, res) => {
   const konteks = await ambilKonteks(req);
+  pastikanHanyaBk(konteks);
   const id = parseIdPositif(req.params.id, "id pemanggilan");
   res.json({ success: true, message: "Detail pemanggilan", data: await ambilPemanggilan(konteks, id) });
 };
@@ -664,8 +623,7 @@ exports.ubahPemanggilan = async (req, res) => {
 };
 
 // ─── Pendampingan / pembinaan ────────────────────────────────────
-// Hanya BK yang membuat dan mengubah. Wali kelas melihat siswa kelasnya;
-// kepala sekolah dan wakil melihat semua.
+// Hanya Guru BK yang membuat, mengubah, dan melihat (K-13, K-18).
 
 const JENIS_PENDAMPINGAN = ["pendampingan", "pembinaan"];
 const STATUS_PENDAMPINGAN = ["masih_berjalan", "selesai"];
@@ -698,12 +656,7 @@ const SELECT_PENDAMPINGAN = `
 
 const ambilPendampingan = async (konteks, id) => {
   const params = [id];
-  let filter = "";
-  if (konteks.peran === "wali") {
-    params.push(konteks.userId);
-    filter = `AND p.siswa_id IN (${SUBQUERY_SISWA_WALI("$2")})`;
-  }
-  const { rows } = await pool.query(`${SELECT_PENDAMPINGAN} WHERE p.id = $1 ${filter}`, params);
+  const { rows } = await pool.query(`${SELECT_PENDAMPINGAN} WHERE p.id = $1`, params);
   if (rows.length === 0) throw createError(404, "Pendampingan tidak ditemukan");
   return rows[0];
 };
@@ -713,6 +666,7 @@ const ambilPendampingan = async (konteks, id) => {
  */
 exports.daftarPendampingan = async (req, res) => {
   const konteks = await ambilKonteks(req);
+  pastikanHanyaBk(konteks);
   const { batas, offset, halaman } = parsePaging(req.query);
 
   const params = [];
@@ -726,10 +680,6 @@ exports.daftarPendampingan = async (req, res) => {
   if (req.query.siswa_id) tambah("p.siswa_id = ?", parseIdPositif(req.query.siswa_id, "siswa_id"));
   if (req.query.dari) tambah("p.tanggal >= ?", parseTanggal(req.query.dari, "dari"));
   if (req.query.sampai) tambah("p.tanggal <= ?", parseTanggal(req.query.sampai, "sampai"));
-  if (konteks.peran === "wali") {
-    params.push(konteks.userId);
-    syarat.push(`p.siswa_id IN (${SUBQUERY_SISWA_WALI(`$${params.length}`)})`);
-  }
 
   // Ringkasan memakai semua filter kecuali status.
   const whereRingkasan = syarat.length ? `WHERE ${syarat.join(" AND ")}` : "";
@@ -759,6 +709,7 @@ exports.daftarPendampingan = async (req, res) => {
 /** GET /api/student/bk/pendampingan/:id */
 exports.detailPendampingan = async (req, res) => {
   const konteks = await ambilKonteks(req);
+  pastikanHanyaBk(konteks);
   const id = parseIdPositif(req.params.id, "id pendampingan");
   res.json({ success: true, message: "Detail pendampingan", data: await ambilPendampingan(konteks, id) });
 };
@@ -930,12 +881,7 @@ const SELECT_PENGEMBALIAN = `
 
 const ambilPengembalian = async (konteks, id, klien = pool) => {
   const params = [id];
-  let filter = "";
-  if (konteks.peran === "wali") {
-    params.push(konteks.userId);
-    filter = `AND p.siswa_id IN (${SUBQUERY_SISWA_WALI("$2")})`;
-  }
-  const { rows } = await klien.query(`${SELECT_PENGEMBALIAN} WHERE p.id = $1 ${filter}`, params);
+  const { rows } = await klien.query(`${SELECT_PENGEMBALIAN} WHERE p.id = $1`, params);
   if (rows.length === 0) throw createError(404, "Pengembalian tidak ditemukan");
   return rows[0];
 };
@@ -956,10 +902,6 @@ exports.daftarPengembalian = async (req, res) => {
 
   if (req.query.jenis) tambah("p.jenis = ?", parsePilihan(req.query.jenis, "jenis", JENIS_PENGEMBALIAN));
   if (req.query.siswa_id) tambah("p.siswa_id = ?", parseIdPositif(req.query.siswa_id, "siswa_id"));
-  if (konteks.peran === "wali") {
-    params.push(konteks.userId);
-    syarat.push(`p.siswa_id IN (${SUBQUERY_SISWA_WALI(`$${params.length}`)})`);
-  }
 
   // Ringkasan memakai semua filter kecuali status.
   const whereRingkasan = syarat.length ? `WHERE ${syarat.join(" AND ")}` : "";
@@ -1318,7 +1260,7 @@ exports.MAKS_LAMPIRAN = MAKS_LAMPIRAN;
 /**
  * Tentukan induk lampiran dari body/query: tepat satu dari pemanggilan_id,
  * pendampingan_id, pengembalian_id. Sekaligus cek induknya ada dan boleh
- * diakses (wali kelas hanya untuk siswa kelasnya).
+ * diakses (hanya Guru BK; Kepala Sekolah hanya lampiran pengembalian, K-18).
  */
 const ambilIndukLampiran = async (konteks, sumber) => {
   const terisi = Object.keys(INDUK_LAMPIRAN).filter((k) => sumber[k] !== undefined && sumber[k] !== "");
@@ -1330,24 +1272,14 @@ const ambilIndukLampiran = async (konteks, sumber) => {
   const { tabel, nama } = INDUK_LAMPIRAN[kolom];
 
   const params = [id];
-  let filter = "";
-  if (konteks.peran === "wali") {
-    params.push(konteks.userId);
-    filter = `AND siswa_id IN (${SUBQUERY_SISWA_WALI("$2")})`;
-  }
-  const { rows } = await pool.query(`SELECT id FROM ${tabel} WHERE id = $1 ${filter}`, params);
+  const { rows } = await pool.query(`SELECT id FROM ${tabel} WHERE id = $1`, params);
   if (rows.length === 0) throw createError(404, `${nama} tidak ditemukan`);
   return { kolom, id };
 };
 
-// Lampiran beserta siswa pemilik induknya, dengan pembatasan wali kelas.
+// Lampiran beserta siswa pemilik induknya.
 const ambilLampiran = async (konteks, id) => {
   const params = [id];
-  let filter = "";
-  if (konteks.peran === "wali") {
-    params.push(konteks.userId);
-    filter = `AND COALESCE(pm.siswa_id, pd.siswa_id, pg.siswa_id) IN (${SUBQUERY_SISWA_WALI("$2")})`;
-  }
   const { rows } = await pool.query(
     `SELECT l.id, l.pemanggilan_id, l.pendampingan_id, l.pengembalian_id,
             l.file_path, l.file_mime, l.diunggah_oleh,
@@ -1357,7 +1289,7 @@ const ambilLampiran = async (konteks, id) => {
      LEFT JOIN pemanggilan_ortu pm ON pm.id = l.pemanggilan_id
      LEFT JOIN pendampingan_ortu pd ON pd.id = l.pendampingan_id
      LEFT JOIN pengembalian_siswa pg ON pg.id = l.pengembalian_id
-     WHERE l.id = $1 ${filter}`,
+     WHERE l.id = $1`,
     params,
   );
   if (rows.length === 0) throw createError(404, "Lampiran tidak ditemukan");
@@ -1390,6 +1322,7 @@ const bentukLampiran = (l) => ({
 exports.daftarLampiran = async (req, res) => {
   const konteks = await ambilKonteks(req);
   const { kolom, id } = await ambilIndukLampiran(konteks, req.query);
+  if (kolom !== "pengembalian_id") pastikanHanyaBk(konteks);
   const { rows } = await pool.query(
     `SELECT l.*, TO_CHAR(l.diunggah_pada, 'YYYY-MM-DD HH24:MI') AS diunggah_pada,
             u.nama_lengkap AS nama_pengunggah
@@ -1450,12 +1383,13 @@ exports.unggahLampiran = async (req, res) => {
 
 /**
  * GET /api/student/bk/lampiran/:id
- * Mengirim file. Wali kelas hanya untuk siswa kelasnya.
+ * Mengirim file. Kepala Sekolah hanya lampiran pengajuan pengembalian (K-18).
  */
 exports.unduhLampiran = async (req, res) => {
   const konteks = await ambilKonteks(req);
   const id = parseIdPositif(req.params.id, "id lampiran");
   const lampiran = await ambilLampiran(konteks, id);
+  if (!lampiran.pengembalian_id) pastikanHanyaBk(konteks);
   const lengkap = pathAman(lampiran.file_path);
   if (!fs.existsSync(lengkap)) throw createError(404, "File lampiran tidak ada di server");
 
@@ -1545,8 +1479,8 @@ const ambilPenandatangan = async (konteks) => {
  * boleh membuat pratinjau dan menerbitkan surat (K-13).
  */
 const susunDataSurat = async (konteks, sumber) => {
-  if (konteks.peran === "pimpinan") {
-    throw createError(403, "Kepala sekolah dan wakil hanya dapat melihat arsip surat");
+  if (konteks.peran === "kepsek") {
+    throw createError(403, "Surat BK hanya dapat dibuat oleh Guru BK");
   }
   // K-13: pratinjau dan penerbitan surat hanya oleh Guru BK
   if (konteks.peran !== "bk") {
@@ -1659,6 +1593,7 @@ exports.terbitkanSurat = async (req, res) => {
 /** GET /api/student/bk/surat?siswa_id=&jenis_surat=&batas=&halaman= */
 exports.daftarSurat = async (req, res) => {
   const konteks = await ambilKonteks(req);
+  pastikanHanyaBk(konteks);
   const { batas, offset, halaman } = parsePaging(req.query);
 
   const params = [];
@@ -1670,10 +1605,6 @@ exports.daftarSurat = async (req, res) => {
   if (req.query.siswa_id) {
     params.push(parseIdPositif(req.query.siswa_id, "siswa_id"));
     syarat.push(`x.siswa_id = $${params.length}`);
-  }
-  if (konteks.peran === "wali") {
-    params.push(konteks.userId);
-    syarat.push(`x.siswa_id IN (${SUBQUERY_SISWA_WALI(`$${params.length}`)})`);
   }
   const where = syarat.length ? `WHERE ${syarat.join(" AND ")}` : "";
 
@@ -1697,14 +1628,10 @@ exports.daftarSurat = async (req, res) => {
 /** GET /api/student/bk/surat/:id */
 exports.detailSurat = async (req, res) => {
   const konteks = await ambilKonteks(req);
+  pastikanHanyaBk(konteks);
   const id = parseIdPositif(req.params.id, "id surat");
   const params = [id];
-  let filter = "";
-  if (konteks.peran === "wali") {
-    params.push(konteks.userId);
-    filter = `AND x.siswa_id IN (${SUBQUERY_SISWA_WALI("$2")})`;
-  }
-  const { rows } = await pool.query(`SELECT * FROM (${SELECT_ARSIP}) x WHERE x.id = $1 ${filter}`, params);
+  const { rows } = await pool.query(`SELECT * FROM (${SELECT_ARSIP}) x WHERE x.id = $1`, params);
   if (rows.length === 0) throw createError(404, "Arsip surat tidak ditemukan");
   res.json({ success: true, message: "Detail arsip surat", data: bentukArsip(rows[0]) });
 };
