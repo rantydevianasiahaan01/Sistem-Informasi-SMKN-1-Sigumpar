@@ -132,8 +132,8 @@ bisnis.
 - **Nomor surat BK** diisi manual oleh Guru BK (maks. 60 karakter) dan tidak boleh
   sama dengan nomor yang sudah dipakai (K-15). Surat pengembalian
   hanya terbit setelah disetujui Kepala Sekolah (K-19).
-- Modul **BK**: role `bk` (Guru BK). Pencatatan BK hanya oleh Guru BK; Kepala Sekolah,
-  Waka, dan Wali Kelas hanya melihat (K-13). Pengembalian siswa wajib disetujui Kepala
+- Modul **BK**: role `bk` (Guru BK). Data BK hanya untuk Guru BK (K-13, K-18); Waka
+  dan Wali Kelas ditolak. Kepala Sekolah hanya membuka pengajuan pengembalian untuk memutuskannya. Pengembalian siswa wajib disetujui Kepala
   Sekolah dan tidak boleh diputuskan oleh akun pengajunya (K-14).
 - Siswa yang **dikembalikan permanen** tidak tampil di daftar siswa aktif (Input Nilai,
   absensi, pencarian BK); datanya tetap tersimpan (K-16).
