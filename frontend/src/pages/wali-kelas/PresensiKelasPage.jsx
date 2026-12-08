@@ -353,7 +353,10 @@ export default function PresensiKelasPage() {
           if (Array.isArray(r?.data)) return r.data;
           return [];
         };
-        setRmMapelList(toArr(mapelRes));
+        // getMapel() mengembalikan mapel semua kelas; saring untuk kelas terpilih.
+        setRmMapelList(
+          toArr(mapelRes).filter((m) => String(m.kelas_id) === String(rmKelasId)),
+        );
         setRmSiswaList(toArr(siswaRes));
       } catch (err) {
         toast.error(err?.response?.data?.message || "Gagal memuat data kelas");

@@ -74,7 +74,11 @@ export default function RekapAbsensiSiswaPage() {
           academicApi.getSiswa({ kelas_id: kelasId }),
         ]);
 
-        setMapelList(toArray(mapelRes));
+        // getMapel() mengembalikan mapel semua kelas (parameter kelas_id tidak
+        // dikirim ke API), jadi saring di sini agar hanya mapel kelas terpilih.
+        setMapelList(
+          toArray(mapelRes).filter((m) => String(m.kelas_id) === String(kelasId)),
+        );
         setSiswaList(toArray(siswaRes));
       } catch (err) {
         console.error("Gagal memuat mapel/siswa:", err);
