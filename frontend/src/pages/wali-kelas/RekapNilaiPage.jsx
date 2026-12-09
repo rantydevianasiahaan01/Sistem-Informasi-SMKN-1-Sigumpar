@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import PageActionsMenu from "../../components/common/PageActionsMenu";
 import SearchBar from "../../components/common/SearchBar";
 import { exportRowsToExcel } from "../../utils/exportExcel";
+import { labelMapel } from "../../utils/labelMapel";
 import { academicApi } from "../../api/academicApi";
 import { studentApi } from "../../api/studentApi";
 import useTahunAjaran from "../../hooks/useTahunAjaran";
@@ -474,7 +475,7 @@ export default function RekapNilaiPage() {
 
                   return (
                     <option key={id} value={id}>
-                      {getNamaMapel(mapel)}
+                      {labelMapel(mapel, mapelOpsi)}
                     </option>
                   );
                 })}

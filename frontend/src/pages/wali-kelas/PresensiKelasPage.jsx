@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import PageActionsMenu from "../../components/common/PageActionsMenu";
 import SearchBar from "../../components/common/SearchBar";
 import { exportRowsToExcel } from "../../utils/exportExcel";
+import { labelMapel } from "../../utils/labelMapel";
 import { academicApi } from "../../api/academicApi";
 import { studentApi } from "../../api/studentApi";
 import useTahunAjaran from "../../hooks/useTahunAjaran";
@@ -1111,10 +1112,7 @@ export default function PresensiKelasPage() {
                     <option value="">Semua Mapel</option>
                     {rmMapelList.map((m) => (
                       <option key={m.id} value={m.id}>
-                        {m.nama_mapel ||
-                          m.mata_pelajaran ||
-                          m.nama ||
-                          `Mapel ${m.id}`}
+                        {labelMapel(m, rmMapelList)}
                       </option>
                     ))}
                   </select>
