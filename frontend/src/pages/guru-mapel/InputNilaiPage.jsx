@@ -58,6 +58,7 @@ export default function InputNilaiPage() {
 
   const [bukaBobot, setBukaBobot] = useState(false);
   const [modal, setModal] = useState(null); // konversi | harian
+  const [harianDiubah, setHarianDiubah] = useState(null); // penilaian harian yang sedang diubah (AC-05-06)
 
   useEffect(() => {
     let aktif = true;
@@ -350,7 +351,14 @@ export default function InputNilaiPage() {
               data={data}
               navTab={navTab}
               onMuatUlang={muatUlang}
-              onTambah={() => setModal("harian")}
+              onTambah={() => {
+                setHarianDiubah(null);
+                setModal("harian");
+              }}
+              onUbah={(p) => {
+                setHarianDiubah(p);
+                setModal("harian");
+              }}
             />
           )}
         </>
@@ -368,12 +376,20 @@ export default function InputNilaiPage() {
       {data && modal === "harian" && (
         <ModalTambahHarian
           terbuka
-          onTutup={() => setModal(null)}
+          onTutup={() => {
+            setModal(null);
+            setHarianDiubah(null);
+          }}
           mapelId={data.pengampu.mapel_id}
           semester={data.semester}
-          subjudul={`${data.pengampu.nama_kelas} · ${data.pengampu.nama_mapel} · Penilaian ke-${
-            data.penilaian_harian.length ? Math.max(...data.penilaian_harian.map((p) => p.urutan)) + 1 : 1
-          }`}
+          penilaian={harianDiubah}
+          subjudul={
+            harianDiubah
+              ? `${data.pengampu.nama_kelas} · ${data.pengampu.nama_mapel} · ${harianDiubah.kode}`
+              : `${data.pengampu.nama_kelas} · ${data.pengampu.nama_mapel} · Penilaian ke-${
+                  data.penilaian_harian.length ? Math.max(...data.penilaian_harian.map((p) => p.urutan)) + 1 : 1
+                }`
+          }
           onTersimpan={muatUlang}
         />
       )}

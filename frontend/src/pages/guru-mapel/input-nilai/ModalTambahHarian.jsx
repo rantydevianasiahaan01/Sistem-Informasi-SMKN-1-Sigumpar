@@ -1,6 +1,6 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Plus } from "lucide-react";
+import { Plus, Save } from "lucide-react";
 import { inputNilaiApi, pesanError } from "../../../api/inputNilaiApi";
 import { ModalDasar } from "./Komponen";
 import { kelasTombolGaris, kelasTombolUtama } from "./gaya";
@@ -12,9 +12,23 @@ const kelasMasukan =
 /**
  * Modal "Tambah Penilaian Harian" (Figma). Nomor P dibuat otomatis oleh
  * server (K-01). Komponen dipasang ulang setiap dibuka, jadi form selalu bersih.
+ *
+ * Bila prop `penilaian` diisi, modal menjadi "Ubah Penilaian Harian" (AC-05-06):
+ * judul, jenis, tanggal, dan keterangan diubah lewat PUT /nilai/harian/:id.
+ * Nomor P dan nilai siswa tidak berubah.
  */
-export default function ModalTambahHarian({ terbuka, onTutup, mapelId, semester, subjudul, onTersimpan }) {
-  const [form, setForm] = useState({ judul: "", jenis: "kuis", tanggal: hariIni(), keterangan: "" });
+export default function ModalTambahHarian({ terbuka, onTutup, mapelId, semester, subjudul, onTersimpan, penilaian }) {
+  const modeUbah = Boolean(penilaian);
+  const [form, setForm] = useState(() =>
+    modeUbah
+      ? {
+          judul: penilaian.judul || "",
+          jenis: penilaian.jenis || "kuis",
+          tanggal: penilaian.tanggal || hariIni(),
+          keterangan: penilaian.keterangan || "",
+        }
+      : { judul: "", jenis: "kuis", tanggal: hariIni(), keterangan: "" },
+  );
   const [menyimpan, setMenyimpan] = useState(false);
 
   const ubah = (kunci) => (e) => setForm((f) => ({ ...f, [kunci]: e.target.value }));
@@ -29,20 +43,32 @@ export default function ModalTambahHarian({ terbuka, onTutup, mapelId, semester,
       toast.error("Tanggal wajib diisi");
       return;
     }
+    const isian = {
+      judul: form.judul.trim(),
+      jenis: form.jenis,
+      tanggal: form.tanggal,
+      keterangan: form.keterangan.trim() || null,
+    };
+    if (
+      modeUbah &&
+      isian.judul === penilaian.judul &&
+      isian.jenis === penilaian.jenis &&
+      isian.tanggal === penilaian.tanggal &&
+      isian.keterangan === (penilaian.keterangan || null)
+    ) {
+      onTutup();
+      return;
+    }
     setMenyimpan(true);
     try {
-      const res = await inputNilaiApi.buatHarian(mapelId, {
-        semester,
-        judul: form.judul.trim(),
-        jenis: form.jenis,
-        tanggal: form.tanggal,
-        keterangan: form.keterangan.trim() || null,
-      });
-      toast.success(res.data?.message || "Penilaian harian dibuat");
+      const res = modeUbah
+        ? await inputNilaiApi.simpanHarian(penilaian.id, isian)
+        : await inputNilaiApi.buatHarian(mapelId, { semester, ...isian });
+      toast.success(res.data?.message || (modeUbah ? "Penilaian harian diperbarui" : "Penilaian harian dibuat"));
       onTersimpan?.();
       onTutup();
     } catch (err) {
-      toast.error(pesanError(err, "Gagal membuat penilaian harian"));
+      toast.error(pesanError(err, modeUbah ? "Gagal mengubah penilaian harian" : "Gagal membuat penilaian harian"));
     } finally {
       setMenyimpan(false);
     }
@@ -52,7 +78,7 @@ export default function ModalTambahHarian({ terbuka, onTutup, mapelId, semester,
     <ModalDasar
       terbuka={terbuka}
       onTutup={onTutup}
-      judul="Tambah Penilaian Harian"
+      judul={modeUbah ? `Ubah Penilaian ${penilaian.kode}` : "Tambah Penilaian Harian"}
       subjudul={subjudul}
       footer={
         <>
@@ -60,8 +86,8 @@ export default function ModalTambahHarian({ terbuka, onTutup, mapelId, semester,
             Batal
           </button>
           <button type="button" onClick={simpan} disabled={menyimpan} className={kelasTombolUtama}>
-            <Plus className="w-4 h-4" />
-            {menyimpan ? "Menyimpan..." : "Tambah & Isi Nilai"}
+            {modeUbah ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+            {menyimpan ? "Menyimpan..." : modeUbah ? "Simpan Perubahan" : "Tambah & Isi Nilai"}
           </button>
         </>
       }
@@ -114,8 +140,9 @@ export default function ModalTambahHarian({ terbuka, onTutup, mapelId, semester,
         </label>
 
         <p className="text-xs text-blue-800 bg-blue-50 rounded-xl px-3 py-2.5">
-          Kolom nilai baru akan ditambahkan ke tabel. Jenis yang tersedia: Kuis, Tugas Harian, Ulangan
-          Harian, Lisan, Lainnya.
+          {modeUbah
+            ? `Nomor ${penilaian.kode} dan nilai siswa yang sudah diisi tidak berubah.`
+            : "Kolom nilai baru akan ditambahkan ke tabel. Jenis yang tersedia: Kuis, Tugas Harian, Ulangan Harian, Lisan, Lainnya."}
         </p>
       </form>
     </ModalDasar>

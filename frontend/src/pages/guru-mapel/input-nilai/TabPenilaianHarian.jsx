@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import * as XLSX from "xlsx";
-import { AlertTriangle, CalendarCheck, Download, Info, Plus, Printer, Save, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, CalendarCheck, Download, Info, Pencil, Plus, Printer, Save, Trash2, Upload } from "lucide-react";
 import { inputNilaiApi, pesanError } from "../../../api/inputNilaiApi";
 import usePagination from "../../../hooks/usePagination";
 import { KotakCari, Paginasi, SelSiswa } from "./Komponen";
@@ -18,7 +18,7 @@ const UKURAN_HALAMAN = 8;
  * Komponen dipasang ulang (key) setiap data dimuat ulang, jadi draf bersih
  * setelah simpan.
  */
-export default function TabPenilaianHarian({ data, navTab, onMuatUlang, onTambah }) {
+export default function TabPenilaianHarian({ data, navTab, onMuatUlang, onTambah, onUbah }) {
   const { pengampu, bobot, penilaian_harian: semuaPenilaian } = data;
   const [jenis, setJenis] = useState("");
   const [cari, setCari] = useState("");
@@ -92,6 +92,15 @@ export default function TabPenilaianHarian({ data, navTab, onMuatUlang, onTambah
     } finally {
       setMenyimpan(false);
     }
+  };
+
+  const ubahKolom = (p) => {
+    // Menyimpan perubahan memuat ulang tabel, jadi nilai yang belum disimpan akan hilang.
+    if (jumlahBelumDisimpan > 0) {
+      toast.error("Simpan atau batalkan nilai yang belum disimpan dulu");
+      return;
+    }
+    onUbah?.(p);
   };
 
   const hapusKolom = async (p) => {
@@ -226,6 +235,15 @@ export default function TabPenilaianHarian({ data, navTab, onMuatUlang, onTambah
                         {p.kode}
                         <button
                           type="button"
+                          onClick={() => ubahKolom(p)}
+                          className="text-gray-400 hover:text-blue-600"
+                          aria-label={`Ubah ${p.kode}`}
+                          title={`Ubah judul, jenis, atau tanggal ${p.kode}`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => hapusKolom(p)}
                           disabled={menghapus === p.id}
                           className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-gray-400 hover:text-red-600"
@@ -233,6 +251,9 @@ export default function TabPenilaianHarian({ data, navTab, onMuatUlang, onTambah
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
+                      </div>
+                      <div className="font-normal normal-case text-gray-500 max-w-[120px] mx-auto truncate">
+                        {p.judul}
                       </div>
                       <div className="font-normal normal-case text-gray-400">{tanggalPendek(p.tanggal)}</div>
                     </th>
