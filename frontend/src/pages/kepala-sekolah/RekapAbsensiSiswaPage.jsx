@@ -9,6 +9,7 @@ import TahunAjaranSelect from "../../components/common/TahunAjaranSelect";
 import PageActionsMenu from "../../components/common/PageActionsMenu";
 import SearchBar from "../../components/common/SearchBar";
 import { exportRowsToExcel } from "../../utils/exportExcel";
+import { labelMapel } from "../../utils/labelMapel";
 import { TableLoadingRow } from "../../components/common/PageLoading";
 
 
@@ -303,10 +304,7 @@ export default function RekapAbsensiSiswaPage() {
 
                 {mapelList.map((mapel) => (
                   <option key={mapel.id} value={mapel.id}>
-                    {mapel.nama_mapel ||
-                      mapel.mata_pelajaran ||
-                      mapel.nama ||
-                      `Mapel ${mapel.id}`}
+                    {labelMapel(mapel, mapelList)}
                   </option>
                 ))}
               </select>

@@ -26,6 +26,22 @@ export default function KurikulumPage() {
       .catch(() => {});
   }, []);
 
+  // Satu mapel bisa tercatat lebih dari sekali di kelas yang sama bila
+  // diampu beberapa guru. Tampilkan satu nama per kelas, guru digabung.
+  const mapelPerKelas = (kelasId) => {
+    const grup = new Map();
+    mapel
+      .filter((m) => m.kelas_id === kelasId)
+      .forEach((m) => {
+        const nama = String(m.nama_mapel || "-").trim();
+        const kunci = nama.toLowerCase();
+        if (!grup.has(kunci)) grup.set(kunci, { nama, guru: [] });
+        const guru = String(m.guru_mapel_nama || "").trim();
+        if (guru && !grup.get(kunci).guru.includes(guru)) grup.get(kunci).guru.push(guru);
+      });
+    return [...grup.values()];
+  };
+
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase();
     if (!keyword) return kelas;
@@ -52,9 +68,8 @@ export default function KurikulumPage() {
         Tingkat: k.tingkat ? `Kelas ${k.tingkat}` : "-",
         "Nama Kelas": k.nama_kelas || "-",
         "Mata Pelajaran Terdaftar":
-          mapel
-            .filter((m) => m.kelas_id === k.id)
-            .map((m) => m.nama_mapel)
+          mapelPerKelas(k.id)
+            .map((m) => m.nama)
             .join(", ") || "Belum ada mata pelajaran",
       })),
       { sheetName: "Kurikulum", fileName: "kelas-dan-mata-pelajaran" },
@@ -146,7 +161,7 @@ export default function KurikulumPage() {
                   </tr>
                 ) : (
                   pg.items.map((k, i) => {
-                    const mapelKelas = mapel.filter((m) => m.kelas_id === k.id);
+                    const mapelKelas = mapelPerKelas(k.id);
                     return (
                       <tr key={k.id} className="hover:bg-gray-50/70 align-top">
                         <td className="px-5 py-4 text-gray-400">
@@ -163,10 +178,20 @@ export default function KurikulumPage() {
                             <div className="flex flex-wrap gap-2">
                               {mapelKelas.map((m) => (
                                 <span
-                                  key={m.id}
+                                  key={m.nama}
+                                  title={
+                                    m.guru.length
+                                      ? `Guru: ${m.guru.join(", ")}`
+                                      : "Guru belum ditentukan"
+                                  }
                                   className="px-2.5 py-1 bg-blue-50 text-blue-700 rounded-md text-xs font-semibold border border-blue-100"
                                 >
-                                  {m.nama_mapel}
+                                  {m.nama}
+                                  {m.guru.length > 1 && (
+                                    <span className="ml-1 text-blue-500 font-normal">
+                                      ({m.guru.length} guru)
+                                    </span>
+                                  )}
                                 </span>
                               ))}
                             </div>
