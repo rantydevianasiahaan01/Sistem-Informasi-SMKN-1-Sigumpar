@@ -108,8 +108,20 @@ describe("API Input Nilai", () => {
     assert.equal((await kirim("PUT", `/harian/${p1.body.data.id}`, A, { nilai: [{ siswa_id: d.s1, nilai: 70 }, { siswa_id: d.s2, nilai: null }, { siswa_id: d.s3, nilai: 90 }] })).status, 200);
     assert.equal((await kirim("PUT", `/harian/${p2.body.data.id}`, A, { nilai: [{ siswa_id: d.s1, nilai: 90 }] })).status, 200);
 
+    // AC-05-06: guru mengubah judul, jenis, dan tanggal; nomor P dan nilai tetap.
+    const ubah = await kirim("PUT", `/harian/${p2.body.data.id}`, A, { judul: "Kuis Bab 2", jenis: "tugas_harian", tanggal: "2026-11-22" });
+    assert.equal(ubah.status, 200);
+    assert.equal(ubah.body.data.kode, "P2");
+    assert.equal(ubah.body.data.judul, "Kuis Bab 2");
+    assert.equal(ubah.body.data.jenis, "tugas_harian");
+    assert.equal(ubah.body.data.tanggal, "2026-11-22");
+    assert.equal((await kirim("PUT", `/harian/${p2.body.data.id}`, A, { judul: "  " })).status, 400, "judul kosong ditolak");
+    assert.equal((await kirim("PUT", `/harian/${p2.body.data.id}`, A, { tanggal: "2026-02-30" })).status, 400, "tanggal tidak valid ditolak");
+    assert.equal((await kirim("PUT", `/harian/${p2.body.data.id}`, B, { judul: "Bukan milik B" })).status, 404, "guru lain tidak boleh mengubah");
+
     const t3 = await tabel();
     assert.deepEqual(t3.penilaian_harian.map((h) => h.kode), ["P1", "P2"]);
+    assert.equal(t3.penilaian_harian.find((h) => h.kode === "P2").judul, "Kuis Bab 2");
     assert.equal(Number(siswaDi(t3, d.s1).rata_harian), 80);
     assert.equal(Number(siswaDi(t3, d.s1).nilai_akhir), 84.3);
     assert.equal(Number(siswaDi(t3, d.s3).nilai_akhir), 90, "hanya nilai harian yang terisi");
