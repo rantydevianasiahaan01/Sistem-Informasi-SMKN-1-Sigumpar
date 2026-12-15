@@ -105,6 +105,94 @@ export interface IsianAkun {
     roles: string[];
 }
 
+export interface JadwalTu {
+    id: string;
+    pengampu_id: string;
+    hari: string;
+    jam_ke: number | null;
+    ruang: string | null;
+    waktu_mulai: string;
+    waktu_berakhir: string;
+    mata_pelajaran: string;
+    kelas_id: string;
+    nama_kelas: string;
+    guru_id: string;
+    nama_guru: string;
+}
+
+/** Mapel & kelas yang diajar seorang guru di tahun aktif (pilihan form jadwal). */
+export interface PengampuGuru {
+    id: string;
+    nama_mapel: string;
+    kelas_id: string;
+    nama_kelas: string;
+}
+
+export interface IsianJadwal {
+    pengampu_id: string;
+    hari: string;
+    jam_ke: number | null;
+    ruang: string | null;
+    waktu_mulai: string;
+    waktu_berakhir: string;
+}
+
+/** Baris piket / upacara (petugas = guru). */
+export interface PetugasTu {
+    id: string;
+    tanggal: string;
+    guru_id: string | null;
+    nama_guru: string | null;
+    keterangan: string | null;
+    tugas?: string;
+}
+
+export interface IsianPetugas {
+    tanggal: string;
+    guru_id: string;
+    keterangan: string | null;
+    tugas?: string;
+}
+
+export interface PengumumanTu {
+    id: string;
+    judul: string;
+    isi: string | null;
+    tanggal_berakhir: string | null;
+    created_at: string | null;
+    pembuat_nama: string | null;
+}
+
+export interface IsianPengumuman {
+    judul: string;
+    isi: string;
+    tanggal_berakhir: string | null;
+}
+
+export interface ArsipTu {
+    id: string;
+    nomor_surat: string;
+    judul: string;
+    kategori: string | null;
+    tanggal_surat: string;
+    file_name: string | null;
+    file_mime: string | null;
+    menggantikan_id: string | null;
+    menggantikan_nomor: string | null;
+    pengunggah_nama: string | null;
+    dari_bk: boolean;
+    sudah_diganti: boolean;
+}
+
+export interface IsianArsip {
+    nomor_surat: string;
+    judul: string;
+    kategori: string;
+    tanggal_surat: string;
+    menggantikan_id: string | null;
+    file: File;
+}
+
 export interface IsianGuru {
     nip: string | null;
     nama_lengkap: string;
@@ -124,7 +212,8 @@ export const tuApi = {
     hapusTahunAjaran: (id: string) => ambil<null>(axios.delete(`${dasar}/tahun-ajaran/${id}`)),
 
     daftarKelas: (tahunAjaranId?: string) => ambil<KelasTu[]>(axios.get(`${dasar}/kelas`, opsiTahun(tahunAjaranId))),
-    opsiGuru: (peran: 'wali-kelas' | 'guru-mapel') => ambil<OpsiGuru[]>(axios.get(`${dasar}/guru/opsi`, { params: { peran } })),
+    /** Tanpa `peran`: semua guru (petugas piket/upacara). */
+    opsiGuru: (peran?: 'wali-kelas' | 'guru-mapel') => ambil<OpsiGuru[]>(axios.get(`${dasar}/guru/opsi`, { params: peran ? { peran } : {} })),
     buatKelas: (data: IsianKelas) => ambil<KelasTu>(axios.post(`${dasar}/kelas`, data)),
     ubahKelas: (id: string, data: IsianKelas) => ambil<KelasTu>(axios.put(`${dasar}/kelas/${id}`, data)),
     hapusKelas: (id: string) => ambil<null>(axios.delete(`${dasar}/kelas/${id}`)),
@@ -146,4 +235,36 @@ export const tuApi = {
     buatGuru: (data: IsianGuru) => ambil<GuruTu>(axios.post(`${dasar}/guru`, data)),
     ubahGuru: (id: string, data: IsianGuru) => ambil<GuruTu>(axios.put(`${dasar}/guru/${id}`, data)),
     hapusGuru: (id: string) => ambil<null>(axios.delete(`${dasar}/guru/${id}`)),
+
+    daftarJadwal: () => ambil<JadwalTu[]>(axios.get(`${dasar}/jadwal`)),
+    pengampuGuru: (guruId: string) => ambil<PengampuGuru[]>(axios.get(`${dasar}/jadwal/pengampu`, { params: { guru_id: guruId } })),
+    buatJadwal: (data: IsianJadwal) => ambil<unknown>(axios.post(`${dasar}/jadwal`, data)),
+    ubahJadwal: (id: string, data: IsianJadwal) => ambil<unknown>(axios.put(`${dasar}/jadwal/${id}`, data)),
+    hapusJadwal: (id: string) => ambil<null>(axios.delete(`${dasar}/jadwal/${id}`)),
+
+    daftarPiket: (tahunAjaranId?: string) => ambil<PetugasTu[]>(axios.get(`${dasar}/piket`, opsiTahun(tahunAjaranId))),
+    buatPiket: (data: IsianPetugas) => ambil<unknown>(axios.post(`${dasar}/piket`, data)),
+    ubahPiket: (id: string, data: IsianPetugas) => ambil<unknown>(axios.put(`${dasar}/piket/${id}`, data)),
+    hapusPiket: (id: string) => ambil<null>(axios.delete(`${dasar}/piket/${id}`)),
+
+    daftarUpacara: () => ambil<PetugasTu[]>(axios.get(`${dasar}/upacara`)),
+    buatUpacara: (data: IsianPetugas) => ambil<unknown>(axios.post(`${dasar}/upacara`, data)),
+    ubahUpacara: (id: string, data: IsianPetugas) => ambil<unknown>(axios.put(`${dasar}/upacara/${id}`, data)),
+    hapusUpacara: (id: string) => ambil<null>(axios.delete(`${dasar}/upacara/${id}`)),
+
+    daftarPengumuman: () => ambil<PengumumanTu[]>(axios.get(`${dasar}/pengumuman`)),
+    buatPengumuman: (data: IsianPengumuman) => ambil<unknown>(axios.post(`${dasar}/pengumuman`, data)),
+    ubahPengumuman: (id: string, data: IsianPengumuman) => ambil<unknown>(axios.put(`${dasar}/pengumuman/${id}`, data)),
+    hapusPengumuman: (id: string) => ambil<null>(axios.delete(`${dasar}/pengumuman/${id}`)),
+
+    daftarArsip: () => ambil<ArsipTu[]>(axios.get(`${dasar}/arsip-surat`)),
+    buatArsip: (data: IsianArsip) => {
+        const form = new FormData();
+        Object.entries(data).forEach(([k, v]) => {
+            if (v !== null) form.append(k, v);
+        });
+        return ambil<unknown>(axios.post(`${dasar}/arsip-surat`, form));
+    },
+    /** Alamat berkas arsip; `unduh` = paksa unduh, selain itu dibuka di tab baru. */
+    berkasArsip: (id: string, unduh = false) => `${dasar}/arsip-surat/${id}/berkas${unduh ? '?unduh=1' : ''}`,
 };

@@ -101,6 +101,7 @@ trait MasterTu
             'bobot_nilai.pengampu_id', 'catatan_mengajar.pengampu_id', 'jadwal_mengajar.pengampu_id', 'konversi_perilaku.pengampu_id',
             'nilai_siswa.pengampu_id', 'penilaian_harian.pengampu_id', 'supervisi_guru.pengampu_id',
         ],
+        'jadwal_mengajar' => ['absensi_siswa.jadwal_id'],
         'guru' => [
             'absensi_guru.guru_id', 'evaluasi_guru.guru_id', 'jadwal_piket.guru_id', 'jadwal_upacara.petugas_guru_id', 'kelas_tahun_ajaran.wali_kelas_guru_id',
             'pengampu.guru_id', 'perangkat_guru.guru_id', 'perangkat_pembelajaran.guru_id', 'program_kerja.penanggung_jawab_guru_id', 'users.guru_id',
@@ -110,7 +111,7 @@ trait MasterTu
     /**
      * 409 dengan pesan bila salah satu id masih dirujuk tabel lain (tabel yang belum ada dilewati).
      *
-     * @param  'tahun_ajaran'|'kelas_tahun_ajaran'|'siswa'|'mata_pelajaran'|'pengampu'|'guru'  $tabel
+     * @param  key-of<self::PEMAKAI>  $tabel
      * @param  list<string>  $ids
      */
     private function pastikanTidakDipakai(string $tabel, array $ids, string $pesan): void

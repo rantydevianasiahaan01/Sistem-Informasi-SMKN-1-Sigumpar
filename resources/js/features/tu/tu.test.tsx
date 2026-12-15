@@ -8,8 +8,8 @@ import usePagination from '@/hooks/usePagination';
 import { galat } from '@/test/tu-data';
 
 import { tuApi } from './api';
-import { GagalBaris, imporExcel } from './impor';
-import { cocok, formatTanggal, MenuBaris, PaginasiTu } from './Komponen';
+import { GagalBaris, imporExcel, normalizeHari, normalizeWaktu } from './impor';
+import { cocok, formatTanggal, formatTanggalPanjang, MenuBaris, PaginasiTu } from './Komponen';
 
 vi.mock('@/features/bersama/importExcel', async (asli) => ({
     ...(await asli<typeof import('@/features/bersama/importExcel')>()),
@@ -66,6 +66,30 @@ describe('API data master TU', () => {
         await tuApi.buatGuru(guru);
         await tuApi.ubahGuru('g1', guru);
         await tuApi.hapusGuru('g1');
+        await tuApi.opsiGuru();
+        const jadwal = { pengampu_id: 'p1', hari: 'Senin', jam_ke: null, ruang: null, waktu_mulai: '07:00', waktu_berakhir: '07:45' };
+        await tuApi.daftarJadwal();
+        await tuApi.pengampuGuru('g1');
+        await tuApi.buatJadwal(jadwal);
+        await tuApi.ubahJadwal('j1', jadwal);
+        await tuApi.hapusJadwal('j1');
+        const petugas = { tanggal: '2026-08-03', guru_id: 'g1', keterangan: null };
+        await tuApi.daftarPiket('t1');
+        await tuApi.buatPiket(petugas);
+        await tuApi.ubahPiket('p1', petugas);
+        await tuApi.hapusPiket('p1');
+        await tuApi.daftarUpacara();
+        await tuApi.buatUpacara({ ...petugas, tugas: 'MC' });
+        await tuApi.ubahUpacara('u1', petugas);
+        await tuApi.hapusUpacara('u1');
+        const pengumuman = { judul: 'a', isi: 'b', tanggal_berakhir: null };
+        await tuApi.daftarPengumuman();
+        await tuApi.buatPengumuman(pengumuman);
+        await tuApi.ubahPengumuman('n1', pengumuman);
+        await tuApi.hapusPengumuman('n1');
+        await tuApi.daftarArsip();
+        const file = new File(['%PDF'], 'a.pdf');
+        await tuApi.buatArsip({ nomor_surat: '1', judul: 'a', kategori: '', tanggal_surat: '2026-12-01', menggantikan_id: null, file });
 
         expect(get).toHaveBeenCalledWith('/academic/api/kelas', { params: {} });
         expect(get).toHaveBeenCalledWith('/academic/api/siswa', { params: { tahun_ajaran_id: 't0' } });
@@ -73,10 +97,18 @@ describe('API data master TU', () => {
         expect(put).toHaveBeenCalledWith('/academic/api/tahun-ajaran/t1/aktifkan');
         expect(post).toHaveBeenCalledWith('/academic/api/siswa/s1/pindah-kelas', { tahun_ajaran_id: 't0', kelas_id: 'k1' });
         expect(del).toHaveBeenCalledWith('/academic/api/mapel/p-1');
-        expect(get).toHaveBeenCalledTimes(8);
-        expect(post).toHaveBeenCalledTimes(6);
-        expect(put).toHaveBeenCalledTimes(6);
-        expect(del).toHaveBeenCalledTimes(5);
+        expect(get).toHaveBeenCalledWith('/academic/api/guru/opsi', { params: {} });
+        expect(get).toHaveBeenCalledWith('/academic/api/jadwal/pengampu', { params: { guru_id: 'g1' } });
+        const form = post.mock.calls.at(-1)![1] as FormData;
+        expect(form.get('nomor_surat')).toBe('1');
+        expect(form.get('file')).toBeInstanceOf(File);
+        expect(form.has('menggantikan_id')).toBe(false);
+        expect(tuApi.berkasArsip('a1')).toBe('/academic/api/arsip-surat/a1/berkas');
+        expect(tuApi.berkasArsip('a1', true)).toBe('/academic/api/arsip-surat/a1/berkas?unduh=1');
+        expect(get).toHaveBeenCalledTimes(15);
+        expect(post).toHaveBeenCalledTimes(11);
+        expect(put).toHaveBeenCalledTimes(10);
+        expect(del).toHaveBeenCalledTimes(9);
     });
 });
 
@@ -122,6 +154,14 @@ describe('Komponen bersama TU', () => {
         expect(formatTanggal(null)).toBe('-');
         expect(formatTanggal('bukan-tanggal')).toBe('bukan-tanggal');
         expect(formatTanggal('2026-07-13')).toMatch(/13/);
+        expect(formatTanggalPanjang('2026-08-03')).toMatch(/Senin.*Agustus 2026/);
+        expect(normalizeHari(" jum'at ")).toBe('Jumat');
+        expect(normalizeHari('Minggu')).toBe('');
+        expect(normalizeWaktu(0.3125)).toBe('07:30');
+        expect(normalizeWaktu('7.05')).toBe('07:05');
+        expect(normalizeWaktu('13:45:00')).toBe('13:45');
+        expect(normalizeWaktu(null)).toBe('');
+        expect(normalizeWaktu('pagi')).toBe('');
         expect(cocok('', null)).toBe(true);
         expect(cocok('tkj', null, 'X TKJ 1')).toBe(true);
         expect(cocok('rpl', undefined, 'X TKJ 1')).toBe(false);

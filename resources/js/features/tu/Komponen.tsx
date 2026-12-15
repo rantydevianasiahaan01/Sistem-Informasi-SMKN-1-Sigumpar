@@ -1,4 +1,4 @@
-import { type FormEvent, type InputHTMLAttributes, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type FormEvent, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes, useEffect, useId, useRef, useState } from 'react';
 
 import { PageLoading } from '@/features/input-nilai/Komponen';
 import type { Pagination } from '@/hooks/usePagination';
@@ -22,6 +22,11 @@ export function formatTanggal(nilai: string | null): string {
     if (!nilai) return '-';
     const d = new Date(`${nilai.slice(0, 10)}T00:00:00`);
     return Number.isNaN(d.getTime()) ? nilai : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+/** "Senin, 3 Agustus 2026" (id-ID). */
+export function formatTanggalPanjang(nilai: string): string {
+    return new Date(`${nilai.slice(0, 10)}T00:00:00`).toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 }
 
 /** Cocokkan teks pencarian (huruf kecil) dengan salah satu nilai. */
@@ -339,5 +344,27 @@ export function Pilihan({
                 {children}
             </select>
         </div>
+    );
+}
+
+/** Label + area teks (textarea lama). */
+export function AreaTeks({ label, wajib = false, ...props }: { label: string; wajib?: boolean } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+    const id = useId();
+    return (
+        <div>
+            <label htmlFor={id} className="block text-sm font-semibold text-gray-700 mb-1">
+                {label} {wajib && <span className="text-red-500">*</span>}
+            </label>
+            <textarea id={id} required={wajib} rows={3} className={kelasMasukan} {...props} />
+        </div>
+    );
+}
+
+/** Baris pemisah kosong antar kelompok (hari/tanggal) seperti tabel lama. */
+export function BarisPemisah({ kolom }: { kolom: number }) {
+    return (
+        <tr aria-hidden="true">
+            <td colSpan={kolom} className="h-6 bg-gray-100/50 border-y border-gray-200" />
+        </tr>
     );
 }

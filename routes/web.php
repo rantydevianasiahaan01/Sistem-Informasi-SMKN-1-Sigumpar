@@ -1,8 +1,11 @@
 <?php
 
 use App\Http\Controllers\Academic\Api\GuruApiController;
+use App\Http\Controllers\Academic\Api\JadwalApiController;
 use App\Http\Controllers\Academic\Api\KelasApiController;
 use App\Http\Controllers\Academic\Api\MapelApiController;
+use App\Http\Controllers\Academic\Api\PengumumanArsipApiController;
+use App\Http\Controllers\Academic\Api\PiketUpacaraApiController;
 use App\Http\Controllers\Academic\Api\SiswaApiController;
 use App\Http\Controllers\Academic\Api\TahunAjaranApiController;
 use App\Http\Controllers\Academic\ArsipSuratController;
@@ -99,32 +102,39 @@ Route::middleware('auth')->group(function (): void {
             Route::put('/siswa/{id}', [SiswaApiController::class, 'ubah'])->name('siswa.ubah');
             Route::post('/siswa/{id}/pindah-kelas', [SiswaApiController::class, 'pindahKelas'])->name('siswa.pindah-kelas');
             Route::delete('/siswa/{id}', [SiswaApiController::class, 'hapus'])->name('siswa.hapus');
+
+            Route::get('/jadwal', [JadwalApiController::class, 'index'])->name('jadwal.index');
+            Route::get('/jadwal/pengampu', [JadwalApiController::class, 'pengampu'])->name('jadwal.pengampu');
+            Route::post('/jadwal', [JadwalApiController::class, 'simpan'])->name('jadwal.simpan');
+            Route::put('/jadwal/{id}', [JadwalApiController::class, 'ubah'])->name('jadwal.ubah');
+            Route::delete('/jadwal/{id}', [JadwalApiController::class, 'hapus'])->name('jadwal.hapus');
+
+            Route::get('/piket', [PiketUpacaraApiController::class, 'daftarPiket'])->name('piket.index');
+            Route::post('/piket', [PiketUpacaraApiController::class, 'simpanPiket'])->name('piket.simpan');
+            Route::put('/piket/{id}', [PiketUpacaraApiController::class, 'ubahPiket'])->name('piket.ubah');
+            Route::delete('/piket/{id}', [PiketUpacaraApiController::class, 'hapusPiket'])->name('piket.hapus');
+
+            Route::get('/upacara', [PiketUpacaraApiController::class, 'daftarUpacara'])->name('upacara.index');
+            Route::post('/upacara', [PiketUpacaraApiController::class, 'simpanUpacara'])->name('upacara.simpan');
+            Route::put('/upacara/{id}', [PiketUpacaraApiController::class, 'ubahUpacara'])->name('upacara.ubah');
+            Route::delete('/upacara/{id}', [PiketUpacaraApiController::class, 'hapusUpacara'])->name('upacara.hapus');
+
+            Route::get('/pengumuman', [PengumumanArsipApiController::class, 'daftarPengumuman'])->name('pengumuman.index');
+            Route::post('/pengumuman', [PengumumanArsipApiController::class, 'simpanPengumuman'])->name('pengumuman.simpan');
+            Route::put('/pengumuman/{id}', [PengumumanArsipApiController::class, 'ubahPengumuman'])->name('pengumuman.ubah');
+            Route::delete('/pengumuman/{id}', [PengumumanArsipApiController::class, 'hapusPengumuman'])->name('pengumuman.hapus');
+
+            // Arsip surat read-only: tidak ada ubah/hapus, perbaikan = arsip baru (menggantikan_id).
+            Route::get('/arsip-surat', [PengumumanArsipApiController::class, 'daftarArsip'])->name('arsip-surat.index');
+            Route::post('/arsip-surat', [PengumumanArsipApiController::class, 'simpanArsip'])->name('arsip-surat.simpan');
+            Route::get('/arsip-surat/{id}/berkas', [PengumumanArsipApiController::class, 'berkasArsip'])->name('arsip-surat.berkas');
         });
 
         Route::get('/pengumuman', [PengumumanController::class, 'index'])->name('academic.pengumuman.index');
-        Route::post('/pengumuman', [PengumumanController::class, 'store'])->name('academic.pengumuman.store');
-        Route::put('/pengumuman/{id}', [PengumumanController::class, 'update'])->name('academic.pengumuman.update');
-        Route::delete('/pengumuman/{id}', [PengumumanController::class, 'destroy'])->name('academic.pengumuman.destroy');
-
         Route::get('/arsip-surat', [ArsipSuratController::class, 'index'])->name('academic.arsip-surat.index');
-        Route::post('/arsip-surat', [ArsipSuratController::class, 'store'])->name('academic.arsip-surat.store');
-
         Route::get('/jadwal', [JadwalController::class, 'index'])->name('academic.jadwal.index');
-        Route::post('/jadwal/pengampu', [JadwalController::class, 'storePengampu'])->name('academic.jadwal.pengampu.store');
-        Route::delete('/jadwal/pengampu/{id}', [JadwalController::class, 'destroyPengampu'])->name('academic.jadwal.pengampu.destroy');
-        Route::post('/jadwal', [JadwalController::class, 'storeJadwal'])->name('academic.jadwal.store');
-        Route::put('/jadwal/{id}', [JadwalController::class, 'updateJadwal'])->name('academic.jadwal.update');
-        Route::delete('/jadwal/{id}', [JadwalController::class, 'destroyJadwal'])->name('academic.jadwal.destroy');
-
         Route::get('/piket', [PiketController::class, 'index'])->name('academic.piket.index');
-        Route::post('/piket', [PiketController::class, 'store'])->name('academic.piket.store');
-        Route::put('/piket/{id}', [PiketController::class, 'update'])->name('academic.piket.update');
-        Route::delete('/piket/{id}', [PiketController::class, 'destroy'])->name('academic.piket.destroy');
-
         Route::get('/upacara', [UpacaraController::class, 'index'])->name('academic.upacara.index');
-        Route::post('/upacara', [UpacaraController::class, 'store'])->name('academic.upacara.store');
-        Route::put('/upacara/{id}', [UpacaraController::class, 'update'])->name('academic.upacara.update');
-        Route::delete('/upacara/{id}', [UpacaraController::class, 'destroy'])->name('academic.upacara.destroy');
 
         Route::get('/{entitas}/template', [ImportMasterController::class, 'template'])
             ->whereIn('entitas', ['siswa', 'guru', 'mapel', 'kelas', 'pengampu', 'jadwal', 'piket'])
