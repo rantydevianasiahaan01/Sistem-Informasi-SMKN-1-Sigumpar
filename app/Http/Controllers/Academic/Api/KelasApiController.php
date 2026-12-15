@@ -38,16 +38,18 @@ final class KelasApiController extends Controller
         return $this->ok('Daftar kelas', $data);
     }
 
-    /** Guru yang akunnya berhak akses tertentu (wali-kelas / guru-mapel), untuk pilihan di form. */
+    /** Guru untuk pilihan di form; dengan `peran` hanya yang akunnya berhak akses itu (wali-kelas / guru-mapel). */
     public function opsiGuru(Request $request): JsonResponse
     {
-        $peran = self::teks($request->query('peran'));
-        if (! in_array($peran, ['wali-kelas', 'guru-mapel'], true)) {
+        $peran = self::teksAtauNull($request->query('peran'));
+        if ($peran !== null && ! in_array($peran, ['wali-kelas', 'guru-mapel'], true)) {
             $this->gagal(400, 'Peran harus wali-kelas atau guru-mapel');
         }
-        $data = DB::table('guru')
-            ->whereExists(self::akunBerperan($peran))
-            ->select(['guru.id', 'guru.nama_lengkap', 'guru.nip'])
+        $q = DB::table('guru');
+        if ($peran !== null) {
+            $q->whereExists(self::akunBerperan($peran));
+        }
+        $data = $q->select(['guru.id', 'guru.nama_lengkap', 'guru.nip'])
             ->orderBy('guru.nama_lengkap')
             ->get();
 

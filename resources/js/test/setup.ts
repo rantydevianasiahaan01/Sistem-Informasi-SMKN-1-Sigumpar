@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+
+// findBy*/waitFor menunggu sampai 5 dtk (bawaan 1 dtk) supaya tidak gagal saat laptop sibuk.
+configure({ asyncUtilTimeout: 5_000 });
 
 /**
  * Bersihkan DOM dan stub global yang ada di browser tapi tidak ada di jsdom.

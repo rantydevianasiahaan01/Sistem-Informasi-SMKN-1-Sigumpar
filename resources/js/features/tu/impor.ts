@@ -36,3 +36,21 @@ export async function imporExcel(file: File, label: string, proses: (baris: Bari
     summarizeImportResult(toast, { berhasil, gagal: pesanGagal.length, pesanGagal, label });
     return berhasil;
 }
+
+const HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+/** "senin", "JUMAT", "Jum'at" → "Senin"/"Jumat"; selain hari sekolah → "". */
+export function normalizeHari(nilai: string): string {
+    const bersih = nilai.trim().toLowerCase().replace(/[^a-z]/g, '');
+    return HARI.find((h) => h.toLowerCase() === bersih) ?? '';
+}
+
+/** Jam Excel (pecahan hari, mis. 0.2917) atau teks "7:00"/"07.00" → "07:00"; tidak dikenali → "". */
+export function normalizeWaktu(nilai: unknown): string {
+    if (typeof nilai === 'number') {
+        const menit = Math.round(nilai * 24 * 60);
+        return `${String(Math.floor(menit / 60) % 24).padStart(2, '0')}:${String(menit % 60).padStart(2, '0')}`;
+    }
+    const cocok = /^(\d{1,2})[.:](\d{2})/.exec(String(nilai ?? '').trim());
+    return cocok ? `${cocok[1]!.padStart(2, '0')}:${cocok[2]}` : '';
+}

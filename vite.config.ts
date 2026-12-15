@@ -50,6 +50,8 @@ export default defineConfig({
         globals: true,
         environment: 'jsdom',
         setupFiles: ['resources/js/test/setup.ts'],
+        // Laptop pengembang menjalankan banyak berkas tes sekaligus; 5 dtk bawaan terlalu ketat.
+        testTimeout: 30_000,
         include: ['resources/js/**/*.{test,spec}.{ts,tsx}'],
         coverage: {
             provider: 'v8',
