@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-import { LABEL_PERAN } from '@/config/menuByRole';
+import { LABEL_PERAN, labelSemuaPeran } from '@/config/menuByRole';
 import AppLayout from '@/layouts/AppLayout';
 import type { SharedProps } from '@/types';
 
@@ -27,6 +27,7 @@ export interface GuruProfil {
     email: string | null;
     no_telepon: string | null;
     jabatan: string | null;
+    mata_pelajaran: string | null;
 }
 
 interface Props {
@@ -51,8 +52,8 @@ export default function ProfileIndex({ guru }: Props) {
     const nama = user?.nama_lengkap ?? 'Pengguna';
     const username = user?.username ?? '-';
     const email = user?.email ?? null;
-    const roles = user?.peran ?? [];
-    const labelPeran = roles[0] ? LABEL_PERAN[roles[0]] : 'Pengguna';
+    const roles = [...(user?.peran ?? [])].sort();
+    const labelPeran = labelSemuaPeran(roles);
     const fotoUrl = user?.foto_profil ?? null;
     const initial = nama.charAt(0).toUpperCase();
 
@@ -218,8 +219,8 @@ export default function ProfileIndex({ guru }: Props) {
                                 <Baris icon={<IdCard size={16} />} label="NIP" value={guru.nip} />
                                 <Baris
                                     icon={<BookOpen size={16} />}
-                                    label="Jabatan"
-                                    value={guru.jabatan}
+                                    label="Mata Pelajaran"
+                                    value={guru.mata_pelajaran}
                                 />
                                 <Baris
                                     icon={<Phone size={16} />}
@@ -314,9 +315,9 @@ export default function ProfileIndex({ guru }: Props) {
                                 <button
                                     type="submit"
                                     disabled={processing}
-                                    className="text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 px-5 py-2 rounded-lg transition-colors"
+                                    className="text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 disabled:cursor-not-allowed px-5 py-2 rounded-lg transition-colors"
                                 >
-                                    Simpan Password
+                                    {processing ? 'Menyimpan...' : 'Simpan Password'}
                                 </button>
                             </div>
                         </form>

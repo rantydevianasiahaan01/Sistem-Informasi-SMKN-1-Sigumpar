@@ -9,7 +9,7 @@ import { tuApi } from '@/features/tu/api';
 import ArsipSuratIndex from '@/pages/Academic/ArsipSurat/Index';
 import JadwalIndex from '@/pages/Academic/Jadwal/Index';
 import PengumumanIndex from '@/pages/Academic/Pengumuman/Index';
-import PengumumanShow from '@/pages/Academic/Pengumuman/Show';
+import PengumumanShow, { tanggalPengumuman } from '@/pages/Academic/Pengumuman/Show';
 import PiketIndex from '@/pages/Academic/Piket/Index';
 import UpacaraIndex from '@/pages/Academic/Upacara/Index';
 import { renderWithInertia } from '@/test/render-with-inertia';
@@ -530,17 +530,15 @@ describe('Arsip Surat', () => {
 });
 
 describe('Detail pengumuman (semua peran)', () => {
-    it('menampilkan isi, pembuat, dan masa berlaku', async () => {
-        await tampilkan(<PengumumanShow pengumuman={{ ...PENGUMUMAN[0]!, created_at: '2026-12-01 08:00:00' }} />);
+    it('menampilkan judul, tanggal, dan isi seperti tampilan lama', async () => {
+        await tampilkan(<PengumumanShow pengumuman={{ ...PENGUMUMAN[0]!, created_at: '2026-12-01T08:30:00' }} />);
         expect(screen.getByRole('heading', { name: 'Libur Semester' })).toBeInTheDocument();
-        expect(screen.getByText('Oleh: Tata Usaha')).toBeInTheDocument();
-        expect(screen.getByText('Dibuat: 2026-12-01')).toBeInTheDocument();
-        expect(screen.getByText('Berlaku s.d. 2026-12-31')).toBeInTheDocument();
+        expect(screen.getByText('INFORMASI')).toBeInTheDocument();
+        expect(screen.getByText(tanggalPengumuman('2026-12-01T08:30:00'))).toHaveTextContent(/1 Desember 2026/);
+        expect(screen.getByRole('link', { name: /Kembali/ })).toHaveAttribute('href', '/');
         cleanup();
 
         await tampilkan(<PengumumanShow pengumuman={PENGUMUMAN[1]!} />);
-        expect(screen.getByText('Dibuat: -')).toBeInTheDocument();
-        expect(screen.queryByText(/Berlaku s.d./)).not.toBeInTheDocument();
-        expect(screen.getByText('Tidak ada rincian isi pengumuman.')).toBeInTheDocument();
+        expect(screen.getByText('-')).toBeInTheDocument();
     });
 });

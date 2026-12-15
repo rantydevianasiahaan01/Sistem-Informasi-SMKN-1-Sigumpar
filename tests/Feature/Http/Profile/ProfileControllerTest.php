@@ -76,7 +76,26 @@ class ProfileControllerTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('Profile/Index')
                 ->where('guru.nama_lengkap', 'Guru Profil')
+                ->where('guru.mata_pelajaran', null)
             );
+
+        // Mapel yang diampu pada tahun ajaran aktif ikut tampil.
+        DB::table('tahun_ajaran')->update(['is_active' => false]);
+        $ta = (string) Str::uuid();
+        DB::table('tahun_ajaran')->insert(['id' => $ta, 'label' => '2095/2096 Prof', 'is_active' => true]);
+        $kelas = (string) Str::uuid();
+        DB::table('kelas')->insert(['id' => $kelas, 'nama_kelas' => 'X Prof', 'tingkat' => 'X']);
+        $rombel = (string) Str::uuid();
+        DB::table('kelas_tahun_ajaran')->insert(['id' => $rombel, 'kelas_id' => $kelas, 'tahun_ajaran_id' => $ta]);
+        foreach (['Pemrograman Web' => 'PW-PROF', 'Basis Data' => 'BD-PROF'] as $nama => $kode) {
+            $mapel = (string) Str::uuid();
+            DB::table('mata_pelajaran')->insert(['id' => $mapel, 'kode' => $kode, 'nama_mapel' => $nama, 'kkm' => 75]);
+            DB::table('pengampu')->insert(['id' => (string) Str::uuid(), 'mapel_id' => $mapel, 'kelas_tahun_ajaran_id' => $rombel, 'guru_id' => $user->guru_id]);
+        }
+
+        $this->actingAs($user)
+            ->get('/profile')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('guru.mata_pelajaran', 'Basis Data, Pemrograman Web'));
     }
 
     public function test_dapat_mengunggah_mengganti_dan_menghapus_foto_profil(): void

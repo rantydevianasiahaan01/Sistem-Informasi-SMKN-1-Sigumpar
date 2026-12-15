@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import GantiPassword from '@/pages/Auth/GantiPassword';
@@ -34,6 +34,20 @@ describe('Halaman Login & Ganti Password', () => {
         expect(router.post).toHaveBeenCalled();
     });
 
+    it('menampilkan label proses saat login dan ganti password dikirim', () => {
+        vi.mocked(router.post).mockImplementation((_url, _data, options) => {
+            act(() => (options as { onStart?: (v: unknown) => void } | undefined)?.onStart?.({}));
+        });
+        renderWithInertia(<Login />);
+        fireEvent.submit(screen.getByLabelText('Username').closest('form')!);
+        expect(screen.getByRole('button', { name: 'Memproses...' })).toBeDisabled();
+        cleanup();
+
+        renderWithInertia(<GantiPassword />);
+        fireEvent.submit(screen.getByLabelText('Password Baru').closest('form')!);
+        expect(screen.getByRole('button', { name: 'Menyimpan...' })).toBeDisabled();
+    });
+
     it('menampilkan alert galat pada Login dan submit GantiPassword', () => {
         renderWithInertia(<Login />, {
             errors: { username: 'Username atau password salah.' } as never,
@@ -50,11 +64,11 @@ describe('Halaman Login & Ganti Password', () => {
         renderWithInertia(<GantiPassword />, {
             errors: { password_lama: 'Password lama tidak sesuai.' } as never,
         });
-        expect(screen.getByText('Ganti Password Wajib')).toBeInTheDocument();
+        expect(screen.getByText(/password sementara dari tata usaha/)).toBeInTheDocument();
         expect(screen.getByText('Password lama tidak sesuai.')).toBeInTheDocument();
 
         const lama = screen.getByLabelText('Password Saat Ini');
-        const baru = screen.getByLabelText('Password Baru (min. 8 karakter)');
+        const baru = screen.getByLabelText('Password Baru');
         const ulang = screen.getByLabelText('Ulangi Password Baru');
 
         fireEvent.change(lama, { target: { value: 'lama' } });

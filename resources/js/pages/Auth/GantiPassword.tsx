@@ -38,10 +38,8 @@ export default function GantiPassword() {
                             alt="Logo SMKN 1 Sigumpar"
                             className="w-14 h-14 rounded-2xl object-cover mx-auto mb-4"
                         />
-                        <h1 className="text-xl font-bold text-white">Ganti Password Wajib</h1>
-                        <p className="text-sm text-white/80 mt-1">
-                            Akun baru wajib mengganti password sebelum melanjutkan
-                        </p>
+                        <h1 className="text-xl font-bold text-white">Sistem Informasi Akademik</h1>
+                        <p className="text-sm text-white/80 mt-1">SMK N1 Sigumpar</p>
                     </div>
 
                     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
@@ -55,6 +53,10 @@ export default function GantiPassword() {
                         )}
 
                         <form onSubmit={kirim} className="space-y-4">
+                            <p className="text-sm text-gray-600">
+                                Password ini masih password sementara dari tata usaha. Buat password baru sebelum melanjutkan.
+                            </p>
+
                             <div>
                                 <label
                                     htmlFor="password_lama"
@@ -77,16 +79,18 @@ export default function GantiPassword() {
                                     htmlFor="password_baru"
                                     className="block text-xs font-bold text-gray-500 uppercase mb-1.5"
                                 >
-                                    Password Baru (min. 8 karakter)
+                                    Password Baru
                                 </label>
                                 <input
                                     id="password_baru"
                                     type="password"
                                     value={data.password_baru}
                                     onChange={(e) => setData('password_baru', e.target.value)}
+                                    autoComplete="new-password"
                                     required
                                     className={gayaInput}
                                 />
+                                <p className="mt-1.5 text-xs text-gray-400">Minimal 8 karakter</p>
                             </div>
 
                             <div>
@@ -111,12 +115,14 @@ export default function GantiPassword() {
                             <button
                                 type="submit"
                                 disabled={processing}
-                                className="w-full py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 disabled:opacity-50"
+                                className="w-full py-3 bg-[#0f4f86] hover:bg-[#0d4678] disabled:opacity-60 text-white font-bold text-sm rounded-xl transition-all"
                             >
-                                Simpan Password Baru
+                                {processing ? 'Menyimpan...' : 'Simpan & Lanjutkan'}
                             </button>
                         </form>
                     </div>
+
+                    <p className="mt-5 text-center text-xs text-gray-400">Lupa password? Hubungi tata usaha untuk mereset akun Anda.</p>
                 </div>
             </div>
         </>
