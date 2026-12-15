@@ -39,6 +39,7 @@ use App\Http\Controllers\Vocational\PramukaApiController;
 use App\Http\Controllers\Vocational\PramukaController;
 use App\Http\Controllers\Vocational\UkkApiController;
 use App\Http\Controllers\Vocational\UkkController;
+use App\Http\Controllers\Waka\WakaApiController;
 use App\Http\Controllers\Waka\WakaController;
 use App\Http\Controllers\Wali\KebersihanKelasController;
 use App\Http\Controllers\Wali\ParentingController;
@@ -420,5 +421,17 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/perangkat', [WakaController::class, 'perangkat'])->name('waka.perangkat');
         Route::post('/perangkat/{id}/review', [WakaController::class, 'reviewPerangkat'])->name('waka.perangkat.review');
         Route::get('/parenting', [WakaController::class, 'parenting'])->name('waka.parenting');
+
+        // API JSON monitoring Waka (data halaman monitoring Waka sistem lama, skema PDM v2).
+        Route::prefix('/api')->name('waka.api.')->group(function (): void {
+            Route::get('/kelas', [WakaApiController::class, 'kelas'])->name('kelas');
+            Route::get('/absensi-guru', [WakaApiController::class, 'absensiGuru'])->name('absensi-guru');
+            Route::get('/absensi-guru/{id}/foto', [WakaApiController::class, 'fotoAbsensi'])->name('absensi-guru.foto');
+            Route::get('/perangkat', [WakaApiController::class, 'perangkat'])->name('perangkat');
+            Route::get('/perangkat/{id}/berkas', [WakaApiController::class, 'berkasPerangkat'])->name('perangkat.berkas');
+            Route::post('/perangkat/{id}/review', [WakaApiController::class, 'reviewPerangkat'])->name('perangkat.review');
+            Route::get('/parenting', [WakaApiController::class, 'parenting'])->name('parenting');
+            Route::get('/parenting/{id}/dokumentasi', [WakaApiController::class, 'dokumentasiParenting'])->name('parenting.dokumentasi');
+        });
     });
 });

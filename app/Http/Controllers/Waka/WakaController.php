@@ -50,7 +50,53 @@ final class WakaController extends Controller
             'program' => $program,
             'supervisi' => $supervisi,
             'pengampu' => $pengampu,
+            'rekap' => $this->rekapKurikulum(),
         ]);
+    }
+
+    /**
+     * Rekap kurikulum seperti halaman Kurikulum lama: semua kelas beserta mata pelajaran
+     * yang diampu di kelas itu pada tahun ajaran aktif, plus jumlah mapel dan jadwal.
+     *
+     * @return array{total_mapel: int, total_jadwal: int, kelas: array<int, array{id: string, tingkat: string, nama_kelas: string, mapel: array<int, string>}>}
+     */
+    private function rekapKurikulum(): array
+    {
+        $taAktif = DB::table('tahun_ajaran')->where('is_active', true)->value('id');
+
+        $mapelPerKelas = DB::table('pengampu as p')
+            ->join('kelas_tahun_ajaran as kta', 'kta.id', '=', 'p.kelas_tahun_ajaran_id')
+            ->join('mata_pelajaran as m', 'm.id', '=', 'p.mapel_id')
+            ->where('kta.tahun_ajaran_id', $taAktif)
+            ->distinct()
+            ->orderBy('m.nama_mapel')
+            ->get(['kta.kelas_id', 'm.nama_mapel'])
+            ->groupBy(static fn (object $r): string => self::teks($r->kelas_id))
+            ->map(static fn ($baris): array => $baris->map(static fn (object $r): string => self::teks($r->nama_mapel))->values()->all());
+
+        $kelas = DB::table('kelas')
+            ->orderBy('tingkat')
+            ->orderBy('nama_kelas')
+            ->get(['id', 'tingkat', 'nama_kelas'])
+            ->map(static fn (object $r): array => [
+                'id' => self::teks($r->id),
+                'tingkat' => self::teks($r->tingkat),
+                'nama_kelas' => self::teks($r->nama_kelas),
+                'mapel' => $mapelPerKelas->get(self::teks($r->id), []),
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'total_mapel' => DB::table('mata_pelajaran')->count(),
+            'total_jadwal' => DB::table('jadwal_mengajar')->count(),
+            'kelas' => $kelas,
+        ];
+    }
+
+    private static function teks(mixed $nilai): string
+    {
+        return is_scalar($nilai) ? (string) $nilai : '';
     }
 
     public function storeProgram(Request $request): RedirectResponse
@@ -186,43 +232,16 @@ final class WakaController extends Controller
         return Inertia::render('Waka/Jadwal', ['jadwal' => $data]);
     }
 
+    /** Data dimuat halaman lewat API JSON `/waka/api/*` (WakaApiController). */
     public function absensiGuru(): Response
     {
-        $data = DB::table('absensi_guru as ag')
-            ->join('guru as g', 'g.id', '=', 'ag.guru_id')
-            ->select(['ag.id', 'ag.tanggal', 'ag.jam_masuk', 'ag.jam_keluar', 'ag.status', 'g.nama_lengkap as guru_nama'])
-            ->orderByDesc('ag.tanggal')
-            ->limit(100)
-            ->get()
-            ->map(static fn (object $r): array => (array) $r)
-            ->values()
-            ->all();
-
-        return Inertia::render('Waka/AbsensiGuru', ['data' => $data]);
+        return Inertia::render('Waka/AbsensiGuru');
     }
 
+    /** Data dimuat halaman lewat API JSON `/waka/api/*` (WakaApiController). */
     public function perangkat(): Response
     {
-        $data = DB::table('perangkat_pembelajaran as pp')
-            ->join('guru as g', 'g.id', '=', 'pp.guru_id')
-            ->leftJoin('mata_pelajaran as m', 'm.id', '=', 'pp.mapel_id')
-            ->select([
-                'pp.id',
-                'pp.nama_dokumen',
-                'pp.jenis_dokumen',
-                'pp.versi',
-                'pp.file_path',
-                'g.nama_lengkap as guru_nama',
-                'm.nama_mapel',
-                DB::raw('(SELECT status FROM review_perangkat rp WHERE rp.perangkat_id = pp.id ORDER BY rp.created_at DESC LIMIT 1) as status_review'),
-            ])
-            ->orderByDesc('pp.tanggal_upload')
-            ->get()
-            ->map(static fn (object $r): array => (array) $r)
-            ->values()
-            ->all();
-
-        return Inertia::render('Waka/Perangkat', ['perangkat' => $data]);
+        return Inertia::render('Waka/Perangkat');
     }
 
     public function reviewPerangkat(Request $request, string $id): RedirectResponse
@@ -248,18 +267,9 @@ final class WakaController extends Controller
         return back()->with('sukses', 'Review perangkat ajar oleh Waka berhasil disimpan.');
     }
 
+    /** Data dimuat halaman lewat API JSON `/waka/api/*` (WakaApiController). */
     public function parenting(): Response
     {
-        $data = DB::table('catatan_parenting as cp')
-            ->join('kelas_tahun_ajaran as kta', 'kta.id', '=', 'cp.kelas_tahun_ajaran_id')
-            ->join('kelas as k', 'k.id', '=', 'kta.kelas_id')
-            ->select(['cp.id', 'cp.tanggal', 'cp.agenda', 'cp.kehadiran_ortu', 'cp.ringkasan', 'k.nama_kelas'])
-            ->orderByDesc('cp.tanggal')
-            ->get()
-            ->map(static fn (object $r): array => (array) $r)
-            ->values()
-            ->all();
-
-        return Inertia::render('Waka/Parenting', ['data' => $data]);
+        return Inertia::render('Waka/Parenting');
     }
 }
