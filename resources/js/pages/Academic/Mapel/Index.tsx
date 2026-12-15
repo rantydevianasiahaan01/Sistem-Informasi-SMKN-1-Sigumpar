@@ -1,311 +1,228 @@
-import { useState } from 'react';
-import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { useEffect, useState } from 'react';
+import { Head } from '@inertiajs/react';
 
-import ImportMasterBar from '@/components/ImportMasterBar';
-import Modal from '@/components/Modal';
+import { unduhExcel } from '@/features/bersama/excel';
+import { downloadExcelTemplate, findByNormalizedName, normalizeHeader, pickField } from '@/features/bersama/importExcel';
+import MenuAksi from '@/features/input-nilai/MenuAksi';
+import { type IsianMapel, type KelasTu, type MapelTu, type OpsiGuru, tuApi } from '@/features/tu/api';
+import { GagalBaris, imporExcel } from '@/features/tu/impor';
+import {
+    BarisKosongTu,
+    BarisMemuatTu,
+    CariTu,
+    cocok,
+    Isian,
+    KepalaTu,
+    kelasKepalaTabel,
+    kelasSel,
+    MenuBaris,
+    PaginasiTu,
+    PanelHapus,
+    PanelSamping,
+    Pilihan,
+} from '@/features/tu/Komponen';
+import useDaftarTu, { ambilData, jalankan } from '@/features/tu/useDaftarTu';
+import usePagination from '@/hooks/usePagination';
 import AppLayout from '@/layouts/AppLayout';
-import type { SharedProps } from '@/types';
 
-export interface MapelItem {
-    id: string;
-    kode: string | null;
-    nama_mapel: string;
-    kkm: number;
-}
+function DialogMapel({ awal, onTutup, onBerhasil }: { awal: MapelTu | null; onTutup: () => void; onBerhasil: () => void }) {
+    const [isi, setIsi] = useState<IsianMapel>({ nama_mapel: awal?.nama_mapel ?? '', kelas_id: awal?.kelas_id ?? null, guru_id: awal?.guru_id ?? null });
+    const [kelas, setKelas] = useState<KelasTu[]>([]);
+    // null = daftar guru mapel belum selesai dimuat
+    const [guru, setGuru] = useState<OpsiGuru[] | null>(null);
+    const [menyimpan, setMenyimpan] = useState(false);
 
-interface Props {
-    mapel: MapelItem[];
-}
+    useEffect(() => {
+        void ambilData(tuApi.daftarKelas()).then(setKelas);
+        void ambilData(tuApi.opsiGuru('guru-mapel')).then(setGuru);
+    }, []);
 
-export default function MapelIndex({ mapel }: Props) {
-    const { flash } = usePage<SharedProps>().props;
-    const [searchQuery, setSearchQuery] = useState('');
-    const [isDialogOpen, setIsDialogOpen] = useState(false);
-    const [selected, setSelected] = useState<MapelItem | null>(null);
-    const [toDelete, setToDelete] = useState<MapelItem | null>(null);
-
-    const { data, setData, post, put, processing, reset } = useForm({
-        kode: '',
-        nama_mapel: '',
-        kkm: 75,
-    });
-
-    const filtered = mapel.filter((item) =>
-        `${item.kode ?? ''} ${item.nama_mapel}`
-            .toLowerCase()
-            .includes(searchQuery.trim().toLowerCase()),
-    );
-
-    const openTambah = () => {
-        setSelected(null);
-        reset();
-        setIsDialogOpen(true);
-    };
-
-    const openEdit = (item: MapelItem) => {
-        setSelected(item);
-        setData({
-            kode: item.kode ?? '',
-            nama_mapel: item.nama_mapel,
-            kkm: item.kkm,
-        });
-        setIsDialogOpen(true);
-    };
-
-    const submitForm = (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        if (selected) {
-            put(`/academic/mapel/${selected.id}`, {
-                onSuccess: () => {
-                    setIsDialogOpen(false);
-                    toast.success('Mata pelajaran diperbarui');
-                },
-            });
-            return;
+    const simpan = async () => {
+        setMenyimpan(true);
+        const ok = await jalankan(
+            () => (awal ? tuApi.ubahMapel(awal.id, isi) : tuApi.buatMapel(isi)),
+            'Mata pelajaran berhasil disimpan!',
+            'Gagal menyimpan mata pelajaran.',
+        );
+        setMenyimpan(false);
+        if (ok) {
+            onBerhasil();
+            onTutup();
         }
-        post('/academic/mapel', {
-            onSuccess: () => {
-                setIsDialogOpen(false);
-                reset();
-                toast.success('Mata pelajaran ditambahkan');
-            },
-        });
     };
 
-    const hapus = (item: MapelItem) => {
-        router.delete(`/academic/mapel/${item.id}`, {
-            onSuccess: () => {
-                setToDelete(null);
-                toast.success('Mata pelajaran dihapus');
-            },
+    const daftarGuru = guru ?? [];
+    // Guru saat ini tetap tampil walau akunnya tidak lagi berperan guru mapel.
+    const guruLama = awal?.guru_id && !daftarGuru.some((g) => g.id === awal.guru_id) ? awal : null;
+
+    return (
+        <PanelSamping
+            judul={awal ? 'Edit Mata Pelajaran' : 'Tambah Mata Pelajaran'}
+            subjudul="Kelas dan guru mapel berlaku untuk tahun ajaran aktif. Kosongkan keduanya bila mapel belum diajarkan di kelas mana pun."
+            onTutup={onTutup}
+            onSimpan={() => void simpan()}
+            menyimpan={menyimpan}
+        >
+            <Isian label="Nama Mata Pelajaran" wajib value={isi.nama_mapel} onChange={(e) => setIsi({ ...isi, nama_mapel: e.target.value })} placeholder="Contoh: Matematika" />
+            <Pilihan label="Kelas" nilai={isi.kelas_id ?? ''} onUbah={(v) => setIsi({ ...isi, kelas_id: v || null })}>
+                <option value="">Pilih kelas</option>
+                {kelas.map((k) => (
+                    <option key={k.id} value={k.id}>
+                        {k.nama_kelas}
+                    </option>
+                ))}
+            </Pilihan>
+            <div>
+                <Pilihan label="Guru Mapel" nilai={isi.guru_id ?? ''} onUbah={(v) => setIsi({ ...isi, guru_id: v || null })} disabled={guru === null}>
+                    <option value="">{guru === null ? 'Memuat guru mapel...' : 'Pilih guru mapel'}</option>
+                    {guruLama && <option value={guruLama.guru_id!}>{guruLama.nama_guru}</option>}
+                    {daftarGuru.map((g) => (
+                        <option key={g.id} value={g.id}>
+                            {g.nama_lengkap}
+                        </option>
+                    ))}
+                </Pilihan>
+                {guru !== null && guru.length === 0 && <p className="text-xs text-red-500 mt-1">Belum ada pengguna dengan hak akses guru mapel.</p>}
+            </div>
+        </PanelSamping>
+    );
+}
+
+export default function MapelIndex() {
+    const { data, memuat, muatUlang } = useDaftarTu(tuApi.daftarMapel, 'Gagal memuat mata pelajaran');
+    const [dialog, setDialog] = useState<{ awal: MapelTu | null } | null>(null);
+    const [hapus, setHapus] = useState<MapelTu | null>(null);
+    const [menghapus, setMenghapus] = useState(false);
+    const [mengimpor, setMengimpor] = useState(false);
+    const [cari, setCari] = useState('');
+
+    const q = cari.trim().toLowerCase();
+    const tampil = data.filter((m) => cocok(q, m.nama_mapel, m.nama_kelas, m.nama_guru));
+    const pg = usePagination(tampil);
+
+    const konfirmasiHapus = async (m: MapelTu) => {
+        setMenghapus(true);
+        const ok = await jalankan(() => tuApi.hapusMapel(m.id), `Mata pelajaran ${m.nama_mapel} berhasil dihapus!`, 'Gagal menghapus mata pelajaran.');
+        setMenghapus(false);
+        if (ok) {
+            setHapus(null);
+            await muatUlang();
+        }
+    };
+
+    const impor = async (file: File) => {
+        setMengimpor(true);
+        const [kelas, guru] = await Promise.all([ambilData(tuApi.daftarKelas()), ambilData(tuApi.opsiGuru('guru-mapel'))]);
+        const peta = new Map(kelas.map((k) => [normalizeHeader(k.nama_kelas), k.id]));
+        const berhasil = await imporExcel(file, 'mata pelajaran', async (row) => {
+            const nama = pickField(row, ['Nama Mapel', 'nama mapel', 'nama_mapel', 'mata pelajaran', 'mapel']);
+            if (!nama) throw new GagalBaris('Nama Mapel wajib diisi');
+            const namaKelas = pickField(row, ['Kelas', 'nama_kelas', 'nama kelas']);
+            const namaGuru = pickField(row, ['Guru Mapel', 'guru mapel', 'guru_mapel', 'guru']);
+            const kelasId = namaKelas ? peta.get(normalizeHeader(namaKelas)) : undefined;
+            if (namaKelas && !kelasId) throw new GagalBaris(`Kelas "${namaKelas}" tidak ditemukan`);
+            const g = namaGuru ? findByNormalizedName(guru, namaGuru, [(x) => x.nama_lengkap, (x) => x.nip]) : null;
+            if (namaGuru && !g) throw new GagalBaris(`Guru Mapel "${namaGuru}" tidak ditemukan`);
+            await tuApi.buatMapel({ nama_mapel: nama, kelas_id: kelasId ?? null, guru_id: g?.id ?? null });
         });
+        setMengimpor(false);
+        if (berhasil > 0) await muatUlang();
     };
 
     return (
         <AppLayout>
-            <Head title="Mata Pelajaran — SMKN 1 Sigumpar" />
+            <Head title="Mata Pelajaran" />
+            <div className="w-full">
+                <KepalaTu judul="Mata Pelajaran">
+                    <MenuAksi
+                        tambahLabel="Tambah Data"
+                        onTambah={() => setDialog({ awal: null })}
+                        exportDisabled={tampil.length === 0}
+                        onExport={() =>
+                            unduhExcel(
+                                tampil.map((m, i) => ({ No: i + 1, 'Nama Mapel': m.nama_mapel, Kelas: m.nama_kelas ?? '-', 'Guru Mapel': m.nama_guru ?? '-' })),
+                                'Mata Pelajaran',
+                                'mata-pelajaran',
+                            )
+                        }
+                        importProps={{
+                            onFile: impor,
+                            loading: mengimpor,
+                            title: 'Import Excel Mata Pelajaran',
+                            hint: 'Unduh template, isi data mata pelajaran sesuai kolom, lalu unggah file Excel.',
+                            onDownloadTemplate: () =>
+                                downloadExcelTemplate({
+                                    headers: ['Nama Mapel', 'Kelas', 'Guru Mapel'],
+                                    sampleRows: [['Matematika', 'X TKJ 1', 'Contoh Nama Guru']],
+                                    sheetName: 'Template Mapel',
+                                    fileName: 'template-import-mapel',
+                                }),
+                        }}
+                    />
+                </KepalaTu>
 
-            <div className="w-full space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div>
-                        <h1 className="text-xl font-bold text-gray-900">Mata Pelajaran</h1>
-                        <p className="text-sm text-gray-500">
-                            Kelola daftar mata pelajaran dan KKM sekolah.
-                        </p>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={openTambah}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#1C5891] px-4 py-2 text-sm font-semibold text-white hover:bg-[#164A7C]"
-                    >
-                        <Plus size={16} />
-                        Tambah Mapel
-                    </button>
-                </div>
+                <CariTu nilai={cari} onUbah={setCari} placeholder="Cari mata pelajaran, kelas, atau guru..." />
 
-                {(flash.sukses ?? flash.error) && (
-                    <div
-                        role="status"
-                        className={`rounded-lg border px-4 py-3 text-sm ${
-                            flash.error
-                                ? 'border-red-200 bg-red-50 text-red-700'
-                                : 'border-green-200 bg-green-50 text-green-700'
-                        }`}
-                    >
-                        {flash.error ?? flash.sukses}
-                    </div>
-                )}
-
-                <ImportMasterBar entitas="mapel" />
-
-                <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                    <div className="p-4 border-b border-gray-100 flex items-center justify-between gap-3">
-                        <div className="relative w-full max-w-xs">
-                            <Search
-                                size={15}
-                                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                            />
-                            <input
-                                type="search"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Cari mata pelajaran..."
-                                aria-label="Cari mata pelajaran"
-                                className="w-full rounded-lg border border-gray-200 pl-9 pr-3 py-2 text-sm"
-                            />
-                        </div>
-                        <span className="text-xs font-medium text-gray-500">
-                            Total: {filtered.length}
-                        </span>
-                    </div>
-
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
-                            <thead className="bg-gray-50 text-xs uppercase text-gray-500 border-b border-gray-100">
-                                <tr>
-                                    <th className="px-4 py-3">Kode</th>
-                                    <th className="px-4 py-3">Nama Mata Pelajaran</th>
-                                    <th className="px-4 py-3">KKM</th>
-                                    <th className="px-4 py-3 text-right">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-100">
-                                {filtered.length > 0 ? (
-                                    filtered.map((item) => (
-                                        <tr key={item.id} className="hover:bg-gray-50">
-                                            <td className="px-4 py-3 font-mono text-xs text-gray-600">
-                                                {item.kode ?? '-'}
-                                            </td>
-                                            <td className="px-4 py-3 font-semibold text-gray-900">
-                                                {item.nama_mapel}
-                                            </td>
-                                            <td className="px-4 py-3 text-gray-700">{item.kkm}</td>
-                                            <td className="px-4 py-3 text-right">
-                                                <div className="inline-flex items-center gap-2">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openEdit(item)}
-                                                        aria-label={`Ubah ${item.nama_mapel}`}
-                                                        className="rounded-lg border border-gray-200 p-1.5 text-gray-600 hover:bg-gray-100"
-                                                    >
-                                                        <Pencil size={14} />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setToDelete(item)}
-                                                        aria-label={`Hapus ${item.nama_mapel}`}
-                                                        className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
-                                                    >
-                                                        <Trash2 size={14} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                ) : (
-                                    <tr>
-                                        <td
-                                            colSpan={4}
-                                            className="px-4 py-10 text-center text-gray-400"
-                                        >
-                                            Belum ada data mata pelajaran.
+                <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
+                    <table className="w-full text-left border-collapse min-w-[640px]">
+                        <thead className={kelasKepalaTabel}>
+                            <tr>
+                                <th className={kelasSel}>Nama Mapel</th>
+                                <th className={kelasSel}>Kelas</th>
+                                <th className={kelasSel}>Guru Mapel</th>
+                                <th className={`${kelasSel} text-center w-20`}>Tindakan</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-200">
+                            {memuat ? (
+                                <BarisMemuatTu kolom={4} label="Memuat mata pelajaran..." />
+                            ) : tampil.length === 0 ? (
+                                <BarisKosongTu kolom={4}>{cari ? 'Tidak ada mata pelajaran yang cocok' : 'Belum ada data mata pelajaran.'}</BarisKosongTu>
+                            ) : (
+                                pg.items.map((m) => (
+                                    <tr key={m.id} className="hover:bg-gray-50">
+                                        <td className={`${kelasSel} font-medium`}>{m.nama_mapel}</td>
+                                        <td className={kelasSel}>{m.nama_kelas ?? '-'}</td>
+                                        <td className={kelasSel}>{m.nama_guru ?? '-'}</td>
+                                        <td className={`${kelasSel} text-center`}>
+                                            <MenuBaris
+                                                label={m.nama_kelas ? `${m.nama_mapel} ${m.nama_kelas}` : m.nama_mapel}
+                                                items={[
+                                                    { label: 'Edit', warna: 'biru', onKlik: () => setDialog({ awal: m }) },
+                                                    { label: 'Hapus', warna: 'merah', onKlik: () => setHapus(m) },
+                                                ]}
+                                            />
                                         </td>
                                     </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                    <PaginasiTu pagination={pg} label="mapel" />
                 </div>
             </div>
 
-            {isDialogOpen && (
-                <Modal
-                    title={selected ? 'Ubah Mata Pelajaran' : 'Tambah Mata Pelajaran'}
-                    onClose={() => setIsDialogOpen(false)}
-                    footer={
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => setIsDialogOpen(false)}
-                                className="cursor-pointer rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
-                            >
-                                Batal
-                            </button>
-                            <button
-                                type="submit"
-                                form="form-mapel"
-                                disabled={processing}
-                                className="cursor-pointer rounded-lg bg-[#1C5891] px-4 py-2 text-sm font-semibold text-white hover:bg-[#164A7C]"
-                            >
-                                Simpan
-                            </button>
-                        </>
-                    }
+            {dialog && <DialogMapel awal={dialog.awal} onTutup={() => setDialog(null)} onBerhasil={() => void muatUlang()} />}
+            {hapus && (
+                <PanelHapus
+                    judul="Hapus Mata Pelajaran"
+                    konfirmasi={hapus.nama_mapel}
+                    labelKonfirmasi="Ketik nama mapel untuk konfirmasi:"
+                    onTutup={() => setHapus(null)}
+                    onHapus={() => void konfirmasiHapus(hapus)}
+                    menghapus={menghapus}
                 >
-                    <form id="form-mapel" onSubmit={submitForm} className="space-y-4">
-                        <div>
-                            <label
-                                htmlFor="mapel_kode"
-                                className="mb-1 block text-xs font-semibold text-gray-600"
-                            >
-                                Kode
-                            </label>
-                            <input
-                                id="mapel_kode"
-                                value={data.kode}
-                                onChange={(e) => setData('kode', e.target.value)}
-                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                            />
-                        </div>
-                        <div>
-                            <label
-                                htmlFor="mapel_nama"
-                                className="mb-1 block text-xs font-semibold text-gray-600"
-                            >
-                                Nama Mata Pelajaran
-                            </label>
-                            <input
-                                id="mapel_nama"
-                                value={data.nama_mapel}
-                                onChange={(e) => setData('nama_mapel', e.target.value)}
-                                required
-                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                            />
-                        </div>
-                        <div>
-                            <label
-                                htmlFor="mapel_kkm"
-                                className="mb-1 block text-xs font-semibold text-gray-600"
-                            >
-                                KKM
-                            </label>
-                            <input
-                                id="mapel_kkm"
-                                type="number"
-                                min={0}
-                                max={100}
-                                value={data.kkm}
-                                onChange={(e) => setData('kkm', Number(e.target.value))}
-                                required
-                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                            />
-                        </div>
-                    </form>
-                </Modal>
-            )}
-
-            {toDelete && (
-                <Modal
-                    title="Hapus Mata Pelajaran"
-                    onClose={() => setToDelete(null)}
-                    variant="danger"
-                    maxWidth="sm"
-                    footer={
+                    {hapus.nama_kelas ? (
                         <>
-                            <button
-                                type="button"
-                                onClick={() => setToDelete(null)}
-                                className="cursor-pointer rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
-                            >
-                                Batal
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => hapus(toDelete)}
-                                className="cursor-pointer rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
-                            >
-                                Hapus
-                            </button>
+                            Guru mapel <strong>{hapus.nama_mapel}</strong> di kelas <strong>{hapus.nama_kelas}</strong> akan dihapus. Nama mata pelajarannya tetap ada.
                         </>
-                    }
-                >
-                    <p className="text-sm text-gray-600">
-                        Yakin ingin menghapus{' '}
-                        <span className="font-semibold">{toDelete.nama_mapel}</span>?
-                    </p>
-                </Modal>
+                    ) : (
+                        <>
+                            Mata pelajaran <strong>{hapus.nama_mapel}</strong> akan dihapus.
+                        </>
+                    )}{' '}
+                    Penghapusan gagal bila masih dipakai jadwal atau nilai.
+                </PanelHapus>
             )}
         </AppLayout>
     );

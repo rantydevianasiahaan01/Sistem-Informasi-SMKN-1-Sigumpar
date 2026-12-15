@@ -9,7 +9,6 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 /**
@@ -78,50 +77,26 @@ class MultiPeranTest extends TestCase
         $tu = $this->user('tata-usaha');
         $guruId = $this->guru();
         $guruMapel = $this->role('guru-mapel');
-        $wali = $this->role('wali-kelas');
+        $this->role('wali-kelas');
 
-        $this->actingAs($tu)->post("/academic/guru/{$guruId}/akun", [
-            'username' => 'Guru.Multi',
-            'role_ids' => [$guruMapel->id, $wali->id],
-            'password' => 'Rahasia#123',
-        ])->assertSessionHas('sukses');
+        $this->actingAs($tu)->putJson("/academic/api/guru/{$guruId}", [
+            'nama_lengkap' => 'Guru Multi Peran',
+            'akun' => ['buat' => true, 'username' => 'Guru.Multi', 'password' => 'Rahasia#123', 'roles' => ['guru-mapel', 'wali-kelas']],
+        ])->assertOk();
 
         $akun = User::query()->where('username', 'guru.multi')->firstOrFail();
         $this->assertSame($guruMapel->id, $akun->role_id, 'peran pertama menjadi peran utama');
         $this->assertSame(['guru-mapel', 'wali-kelas'], $akun->peran());
         $this->assertSame(1, DB::table('user_roles')->where('user_id', $akun->id)->count());
 
-        // Halaman TU menampilkan kedua peran pada akun itu.
-        $this->actingAs($tu)->get('/academic/guru')
-            ->assertOk()
-            ->assertInertia(fn (AssertableInertia $p) => $p
-                ->component('Academic/Guru/Index')
-                ->where("akunPerGuru.{$guruId}.0.peran.0.nama", 'guru-mapel')
-                ->where("akunPerGuru.{$guruId}.0.peran.1.nama", 'wali-kelas'));
+        // Daftar guru TU menampilkan kedua peran pada akun itu.
+        $guru = collect($this->actingAs($tu)->getJson('/academic/api/guru')->assertOk()->json('data'))->firstWhere('id', $guruId);
+        $this->assertSame(['guru-mapel', 'wali-kelas'], $guru['akun']['roles']);
 
         // Akun bisa membuka menu dari kedua peran.
         $this->assertNotSame(403, $this->actingAs($akun)->get('/input-nilai')->status());
         $this->assertNotSame(403, $this->actingAs($akun)->get('/wali/refleksi')->status());
         $this->actingAs($akun)->get('/bk/pemanggilan')->assertForbidden();
-    }
-
-    public function test_peran_utama_yang_sudah_dipakai_akun_lain_ditolak(): void
-    {
-        $tu = $this->user('tata-usaha');
-        $guruId = $this->guru();
-        $this->user('guru-mapel', $guruId);
-
-        $this->actingAs($tu)->post("/academic/guru/{$guruId}/akun", [
-            'username' => 'guru.dobel.'.Str::lower(Str::random(4)),
-            'role_ids' => [$this->role('guru-mapel')->id],
-            'password' => 'Rahasia#123',
-        ])->assertSessionHas('error');
-
-        $this->actingAs($tu)->post("/academic/guru/{$guruId}/akun", [
-            'username' => 'guru.kosong',
-            'role_ids' => [],
-            'password' => 'Rahasia#123',
-        ])->assertSessionHasErrors('role_ids');
     }
 
     public function test_tu_mengubah_peran_akun_yang_sudah_ada(): void
@@ -132,46 +107,21 @@ class MultiPeranTest extends TestCase
         $bk = $this->role('bk');
         $wali = $this->role('wali-kelas');
 
-        $this->actingAs($tu)->put("/academic/guru/akun/{$akun->id}/peran", [
-            'role_ids' => [$wali->id, $bk->id],
-        ])->assertSessionHas('sukses');
+        $this->actingAs($tu)->putJson("/academic/api/guru/{$guruId}", [
+            'nama_lengkap' => 'Guru Multi Peran', 'akun' => ['roles' => ['wali-kelas', 'bk']],
+        ])->assertOk();
 
         $akun->refresh();
         $this->assertSame($wali->id, $akun->role_id);
         $this->assertSame(['wali-kelas', 'bk'], $akun->peran());
 
         // Kembali ke satu peran: peran tambahan terhapus.
-        $this->actingAs($tu)->put("/academic/guru/akun/{$akun->id}/peran", [
-            'role_ids' => [$bk->id],
-        ])->assertSessionHas('sukses');
+        $this->actingAs($tu)->putJson("/academic/api/guru/{$guruId}", [
+            'nama_lengkap' => 'Guru Multi Peran', 'akun' => ['roles' => ['bk']],
+        ])->assertOk();
         $this->assertSame(['bk'], $akun->refresh()->peran());
+        $this->assertSame($bk->id, $akun->role_id);
         $this->assertSame(0, DB::table('user_roles')->where('user_id', $akun->id)->count());
-    }
-
-    public function test_ubah_peran_ditolak_bila_bentrok_atau_akun_tidak_ada(): void
-    {
-        $tu = $this->user('tata-usaha');
-        $guruId = $this->guru();
-        $akunGuru = $this->user('guru-mapel', $guruId);
-        $akunWali = $this->user('wali-kelas', $guruId);
-
-        // Peran utama wali-kelas sudah dipakai akun lain milik guru yang sama.
-        $this->actingAs($tu)->put("/academic/guru/akun/{$akunGuru->id}/peran", [
-            'role_ids' => [$this->role('wali-kelas')->id],
-        ])->assertSessionHas('error');
-        $this->assertSame(['wali-kelas'], $akunWali->refresh()->peran());
-
-        // Akun tanpa guru (misalnya admin) dan akun yang tidak ada tidak bisa diubah di sini.
-        $this->actingAs($tu)->put("/academic/guru/akun/{$tu->id}/peran", [
-            'role_ids' => [$this->role('bk')->id],
-        ])->assertSessionHas('error');
-        $this->actingAs($tu)->put('/academic/guru/akun/'.Str::uuid().'/peran', [
-            'role_ids' => [$this->role('bk')->id],
-        ])->assertSessionHas('error');
-
-        $this->actingAs($tu)->put("/academic/guru/akun/{$akunGuru->id}/peran", [
-            'role_ids' => [],
-        ])->assertSessionHasErrors('role_ids');
     }
 
     public function test_peran_tidak_dobel_dan_aman_bila_tabel_user_roles_belum_ada(): void

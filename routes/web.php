@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\Academic\Api\GuruApiController;
+use App\Http\Controllers\Academic\Api\KelasApiController;
+use App\Http\Controllers\Academic\Api\MapelApiController;
+use App\Http\Controllers\Academic\Api\SiswaApiController;
+use App\Http\Controllers\Academic\Api\TahunAjaranApiController;
 use App\Http\Controllers\Academic\ArsipSuratController;
 use App\Http\Controllers\Academic\GuruController;
 use App\Http\Controllers\Academic\ImportMasterController;
@@ -59,32 +64,42 @@ Route::middleware('auth')->group(function (): void {
 
     Route::middleware('role:tata-usaha')->prefix('/academic')->group(function (): void {
         Route::get('/tahun-ajaran', [TahunAjaranController::class, 'index'])->name('academic.tahun-ajaran.index');
-        Route::post('/tahun-ajaran', [TahunAjaranController::class, 'store'])->name('academic.tahun-ajaran.store');
-        Route::put('/tahun-ajaran/{id}', [TahunAjaranController::class, 'update'])->name('academic.tahun-ajaran.update');
-        Route::post('/tahun-ajaran/{id}/aktifkan', [TahunAjaranController::class, 'activate'])->name('academic.tahun-ajaran.activate');
-        Route::delete('/tahun-ajaran/{id}', [TahunAjaranController::class, 'destroy'])->name('academic.tahun-ajaran.destroy');
-
         Route::get('/kelas', [KelasController::class, 'index'])->name('academic.kelas.index');
-        Route::post('/kelas', [KelasController::class, 'store'])->name('academic.kelas.store');
-        Route::put('/kelas/{id}', [KelasController::class, 'update'])->name('academic.kelas.update');
-        Route::delete('/kelas/{id}', [KelasController::class, 'destroy'])->name('academic.kelas.destroy');
-
         Route::get('/mapel', [MapelController::class, 'index'])->name('academic.mapel.index');
-        Route::post('/mapel', [MapelController::class, 'store'])->name('academic.mapel.store');
-        Route::put('/mapel/{id}', [MapelController::class, 'update'])->name('academic.mapel.update');
-        Route::delete('/mapel/{id}', [MapelController::class, 'destroy'])->name('academic.mapel.destroy');
-
         Route::get('/guru', [GuruController::class, 'index'])->name('academic.guru.index');
-        Route::post('/guru', [GuruController::class, 'store'])->name('academic.guru.store');
-        Route::put('/guru/{id}', [GuruController::class, 'update'])->name('academic.guru.update');
-        Route::delete('/guru/{id}', [GuruController::class, 'destroy'])->name('academic.guru.destroy');
-        Route::post('/guru/{id}/akun', [GuruController::class, 'buatAkun'])->name('academic.guru.akun');
-        Route::put('/guru/akun/{userId}/peran', [GuruController::class, 'ubahPeran'])->name('academic.guru.akun.peran');
-
         Route::get('/siswa', [SiswaController::class, 'index'])->name('academic.siswa.index');
-        Route::post('/siswa', [SiswaController::class, 'store'])->name('academic.siswa.store');
-        Route::put('/siswa/{id}', [SiswaController::class, 'update'])->name('academic.siswa.update');
-        Route::delete('/siswa/{id}', [SiswaController::class, 'destroy'])->name('academic.siswa.destroy');
+
+        // API JSON data master TU (kontrak `academicApi` sistem lama, sesi Laravel).
+        Route::prefix('/api')->name('academic.api.')->group(function (): void {
+            Route::get('/tahun-ajaran', [TahunAjaranApiController::class, 'index'])->name('tahun-ajaran.index');
+            Route::post('/tahun-ajaran', [TahunAjaranApiController::class, 'simpan'])->name('tahun-ajaran.simpan');
+            Route::put('/tahun-ajaran/{id}', [TahunAjaranApiController::class, 'ubah'])->name('tahun-ajaran.ubah');
+            Route::put('/tahun-ajaran/{id}/aktifkan', [TahunAjaranApiController::class, 'aktifkan'])->name('tahun-ajaran.aktifkan');
+            Route::delete('/tahun-ajaran/{id}', [TahunAjaranApiController::class, 'hapus'])->name('tahun-ajaran.hapus');
+
+            Route::get('/kelas', [KelasApiController::class, 'index'])->name('kelas.index');
+            Route::get('/guru/opsi', [KelasApiController::class, 'opsiGuru'])->name('guru.opsi');
+            Route::post('/kelas', [KelasApiController::class, 'simpan'])->name('kelas.simpan');
+            Route::put('/kelas/{id}', [KelasApiController::class, 'ubah'])->name('kelas.ubah');
+            Route::delete('/kelas/{id}', [KelasApiController::class, 'hapus'])->name('kelas.hapus');
+
+            Route::get('/mapel', [MapelApiController::class, 'index'])->name('mapel.index');
+            Route::post('/mapel', [MapelApiController::class, 'simpan'])->name('mapel.simpan');
+            Route::put('/mapel/{id}', [MapelApiController::class, 'ubah'])->name('mapel.ubah');
+            Route::delete('/mapel/{id}', [MapelApiController::class, 'hapus'])->name('mapel.hapus');
+
+            Route::get('/guru', [GuruApiController::class, 'index'])->name('guru.index');
+            Route::get('/peran', [GuruApiController::class, 'peran'])->name('peran');
+            Route::post('/guru', [GuruApiController::class, 'simpan'])->name('guru.simpan');
+            Route::put('/guru/{id}', [GuruApiController::class, 'ubah'])->name('guru.ubah');
+            Route::delete('/guru/{id}', [GuruApiController::class, 'hapus'])->name('guru.hapus');
+
+            Route::get('/siswa', [SiswaApiController::class, 'index'])->name('siswa.index');
+            Route::post('/siswa', [SiswaApiController::class, 'simpan'])->name('siswa.simpan');
+            Route::put('/siswa/{id}', [SiswaApiController::class, 'ubah'])->name('siswa.ubah');
+            Route::post('/siswa/{id}/pindah-kelas', [SiswaApiController::class, 'pindahKelas'])->name('siswa.pindah-kelas');
+            Route::delete('/siswa/{id}', [SiswaApiController::class, 'hapus'])->name('siswa.hapus');
+        });
 
         Route::get('/pengumuman', [PengumumanController::class, 'index'])->name('academic.pengumuman.index');
         Route::post('/pengumuman', [PengumumanController::class, 'store'])->name('academic.pengumuman.store');
