@@ -17,7 +17,9 @@ dirender lewat Inertia. Struktur `app/` mengikuti Clean Architecture
 docker compose up -d --build
 ```
 
-Compose hanya menjalankan container `app` (Laravel). PostgreSQL **tidak** dibuat
+Compose menjalankan container `app` (Laravel) dan `caddy` sebagai reverse proxy
+HTTP di depannya. Port `app` hanya dibuka di jaringan internal Docker, sedangkan
+`caddy` yang diekspos ke host lewat `APP_PORT`. PostgreSQL **tidak** dibuat
 di dalam Compose; aplikasi terhubung ke database eksternal memakai `DB_*` dari
 `.env` (default `host.docker.internal:5432` lewat `extra_hosts`).
 Saat `app` mulai, `docker/entrypoint.sh` otomatis menunggu database, membuat
@@ -26,9 +28,11 @@ membuat akun demo (`DemoUserSeeder`).
 
 | Alamat | Keterangan |
 | --- | --- |
-| http://localhost:7101 | Aplikasi (halaman login di `/login`) |
+| http://localhost:7101 | Aplikasi lewat Caddy (halaman login di `/login`) |
 
-Port aplikasi bisa diubah lewat `APP_PORT`, sedangkan koneksi database lewat
+Caddy hanya melayani HTTP di dalam container (`docker/caddy/Caddyfile`); TLS
+diterminasi oleh reverse proxy host (mis. Nginx `delcom-deployment`).
+Port publik (Caddy) bisa diubah lewat `APP_PORT`, sedangkan koneksi database lewat
 `DB_HOST_DOCKER` (default `host.docker.internal`), `DB_PORT`, `DB_DATABASE`,
 `DB_USERNAME`, dan `DB_PASSWORD`.
 Matikan seed otomatis dengan `AUTO_SEED=false` dan akun demo dengan `SEED_DEMO=false`.
