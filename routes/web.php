@@ -416,6 +416,22 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/rekap-nilai', [WaliApiController::class, 'rekapNilai'])->name('rekap-nilai');
         Route::get('/absensi-guru', [PimpinanApiController::class, 'absensiGuru'])->name('absensi-guru');
         Route::get('/absensi-guru/{id}/foto/{jenis}', [PimpinanApiController::class, 'fotoAbsensiGuru'])->name('absensi-guru.foto');
+
+        // Monitoring PKL & UKK: endpoint baca milik Vokasi (tanpa ubah/hapus).
+        Route::prefix('/vokasi')->name('vokasi.')->group(function (): void {
+            Route::get('/kelas', [PklApiController::class, 'kelas'])->name('kelas');
+            Route::get('/siswa', [PklApiController::class, 'siswa'])->name('siswa');
+            Route::get('/pkl/lokasi', [PklApiController::class, 'lokasi'])->name('pkl.lokasi');
+            Route::get('/pkl/lokasi/{id}/foto', [PklApiController::class, 'fotoLokasi'])->name('pkl.lokasi.foto');
+            Route::get('/pkl/progres', [PklApiController::class, 'progres'])->name('pkl.progres');
+            Route::get('/pkl/nilai', [PklApiController::class, 'nilai'])->name('pkl.nilai');
+            Route::get('/ukk/soal', [UkkApiController::class, 'soal'])->name('ukk.soal');
+            Route::get('/ukk/soal/{id}/berkas', [UkkApiController::class, 'berkasSoal'])->name('ukk.soal.berkas');
+            Route::get('/ukk/progres', [UkkApiController::class, 'progres'])->name('ukk.progres');
+            Route::get('/ukk/nilai', [UkkApiController::class, 'nilai'])->name('ukk.nilai');
+            Route::get('/ukk/sertifikat', [UkkApiController::class, 'sertifikat'])->name('ukk.sertifikat');
+            Route::get('/ukk/sertifikat/{id}/berkas', [UkkApiController::class, 'berkasSertifikat'])->name('ukk.sertifikat.berkas');
+        });
     });
 
     Route::middleware('role:waka-sekolah')->prefix('/waka')->group(function (): void {
