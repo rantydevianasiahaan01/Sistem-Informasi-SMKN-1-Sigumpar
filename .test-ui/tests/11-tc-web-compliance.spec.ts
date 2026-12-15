@@ -108,18 +108,25 @@ test.describe('TS-11: Kepatuhan TC_Web (testing-plans.xlsx)', () => {
         const alasanTolak = `Bukti belum lengkap ${ts}`;
         const alasanSetuju = `Pembinaan lanjutan ${ts}`;
 
-        await loginAs(page, 'kepsek.demo');
-        await page.goto('/kepsek/persetujuan-pengembalian');
-        await expect(page.getByRole('heading', { name: 'Persetujuan Pengembalian Siswa' })).toBeVisible();
-        const tolakAwal = page.getByRole('button', { name: /Tolak / }).first();
-        if ((await tolakAwal.count()) > 0) {
-            await Promise.all([
-                page.waitForResponse((r) => r.url().includes('/kepsek/persetujuan-pengembalian/') && r.request().method() === 'POST'),
-                tolakAwal.click(),
+        // Kepala sekolah meninjau pengajuan di halaman Tinjau lalu memutuskan.
+        const putuskan = async (alasan: string, tombol: 'Tolak Pengajuan' | 'Setujui Pengembalian', catatan: string) => {
+            await page.goto('/kepsek/persetujuan-pengembalian');
+            await expect(page.getByRole('heading', { name: 'Persetujuan Pengembalian Siswa' })).toBeVisible();
+            await page.locator('tr', { hasText: alasan }).getByRole('button', { name: 'Tinjau' }).click();
+            await expect(page.getByRole('heading', { name: 'Tinjau Pengajuan Pengembalian Siswa' })).toBeVisible();
+            await expect(page.getByText(alasan)).toBeVisible();
+            await page.getByRole('button', { name: tombol }).click();
+            const dialog = page.getByRole('dialog');
+            await dialog.getByRole('textbox').fill(catatan);
+            const [res] = await Promise.all([
+                page.waitForResponse((r) => r.url().includes('/bk/api/pengembalian/') && r.url().endsWith('/keputusan')),
+                dialog.getByRole('button', { name: tombol === 'Tolak Pengajuan' ? 'Tolak Pengajuan' : 'Ya, Setujui' }).click(),
             ]);
-            await expect(page.getByRole('status').first()).toBeVisible();
-        }
-        await logout(page);
+            expect(res.status()).toBe(200);
+            await page.waitForURL(/\/kepsek\/persetujuan-pengembalian$/);
+            await page.getByLabel('Status').selectOption('');
+            await page.getByLabel('Dari tanggal').fill('');
+        };
 
         // Guru BK mengajukan untuk siswa yang tidak punya pengajuan aktif.
         await loginAs(page, 'bk.demo');
@@ -128,9 +135,7 @@ test.describe('TS-11: Kepatuhan TC_Web (testing-plans.xlsx)', () => {
 
         await logout(page);
         await loginAs(page, 'kepsek.demo');
-        await page.goto('/kepsek/persetujuan-pengembalian');
-        const rowTolak = page.locator('tr', { hasText: alasanTolak });
-        await rowTolak.getByRole('button', { name: /Tolak / }).click();
+        await putuskan(alasanTolak, 'Tolak Pengajuan', 'Lengkapi bukti pelanggaran');
         await expect(page.locator('tr', { hasText: alasanTolak })).toContainText(/ditolak/i);
 
         await logout(page);
@@ -139,9 +144,7 @@ test.describe('TS-11: Kepatuhan TC_Web (testing-plans.xlsx)', () => {
 
         await logout(page);
         await loginAs(page, 'kepsek.demo');
-        await page.goto('/kepsek/persetujuan-pengembalian');
-        const rowSetuju = page.locator('tr', { hasText: alasanSetuju });
-        await rowSetuju.getByRole('button', { name: /Setujui / }).click();
+        await putuskan(alasanSetuju, 'Setujui Pengembalian', 'Orang tua melapor tiap minggu');
         await expect(page.locator('tr', { hasText: alasanSetuju })).toContainText(/disetujui/i);
     });
 
