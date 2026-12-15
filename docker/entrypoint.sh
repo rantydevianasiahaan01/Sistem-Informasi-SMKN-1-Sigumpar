@@ -31,4 +31,4 @@ if [ "${SEED_DEMO:-false}" = "true" ]; then
 fi
 
 echo "Menjalankan Laravel server di 0.0.0.0:${PORT}..."
-exec php artisan serve --host=0.0.0.0 --port="${PORT}"
+exec php artisan serve --host=0.0.0.0 --port="${PORT}" --no-reload

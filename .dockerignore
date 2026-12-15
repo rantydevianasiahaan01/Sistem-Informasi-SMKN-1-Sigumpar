@@ -9,6 +9,7 @@ node_modules
 .delcom-models/node_modules
 vendor
 public/build
+bootstrap/cache/*.php
 public/hot
 storage/logs/*
 storage/framework/cache/*

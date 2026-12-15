@@ -44,6 +44,8 @@ COPY --from=frontend /app/public/build ./public/build
 
 RUN npm --prefix /var/www/html/.delcom-models install --omit=dev --no-audit --no-fund \
     && cp -n .env.example .env || true \
+    && rm -f bootstrap/cache/*.php \
+    && php artisan package:discover --ansi \
     && chmod +x /var/www/html/docker/entrypoint.sh \
     && chmod -R ug+rwx storage bootstrap/cache
 
