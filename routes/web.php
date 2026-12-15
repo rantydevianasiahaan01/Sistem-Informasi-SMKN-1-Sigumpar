@@ -33,9 +33,11 @@ use App\Http\Controllers\Guru\PerangkatApiController;
 use App\Http\Controllers\Guru\PerangkatPembelajaranController;
 use App\Http\Controllers\Kepsek\KepsekController;
 use App\Http\Controllers\Profile\ProfileController;
+use App\Http\Controllers\Vocational\PklApiController;
 use App\Http\Controllers\Vocational\PklController;
 use App\Http\Controllers\Vocational\PramukaApiController;
 use App\Http\Controllers\Vocational\PramukaController;
+use App\Http\Controllers\Vocational\UkkApiController;
 use App\Http\Controllers\Vocational\UkkController;
 use App\Http\Controllers\Waka\WakaController;
 use App\Http\Controllers\Wali\KebersihanKelasController;
@@ -295,6 +297,43 @@ Route::middleware('auth')->group(function (): void {
 
         Route::get('/sertifikat-ukk', [UkkController::class, 'sertifikat'])->name('vokasi.ukk.sertifikat');
         Route::post('/sertifikat-ukk', [UkkController::class, 'storeSertifikat'])->name('vokasi.ukk.sertifikat.store');
+
+        // API JSON Vokasi (kontrak sama dengan /api/vocational/pkl|ukk sistem lama, skema PDM v2).
+        Route::prefix('/api')->name('vokasi.api.')->group(function (): void {
+            Route::get('/kelas', [PklApiController::class, 'kelas'])->name('kelas');
+            Route::get('/siswa', [PklApiController::class, 'siswa'])->name('siswa');
+
+            Route::get('/pkl/lokasi', [PklApiController::class, 'lokasi'])->name('pkl.lokasi');
+            Route::post('/pkl/lokasi', [PklApiController::class, 'simpanLokasi'])->name('pkl.lokasi.simpan');
+            Route::post('/pkl/lokasi/{id}', [PklApiController::class, 'ubahLokasi'])->name('pkl.lokasi.ubah');
+            Route::delete('/pkl/lokasi/{id}', [PklApiController::class, 'hapusLokasi'])->name('pkl.lokasi.hapus');
+            Route::get('/pkl/lokasi/{id}/foto', [PklApiController::class, 'fotoLokasi'])->name('pkl.lokasi.foto');
+            Route::get('/pkl/perpindahan', [PklApiController::class, 'perpindahan'])->name('pkl.perpindahan');
+            Route::post('/pkl/perpindahan', [PklApiController::class, 'simpanPerpindahan'])->name('pkl.perpindahan.simpan');
+            Route::get('/pkl/perpindahan/{id}/dokumen', [PklApiController::class, 'dokumenPerpindahan'])->name('pkl.perpindahan.dokumen');
+            Route::get('/pkl/progres', [PklApiController::class, 'progres'])->name('pkl.progres');
+            Route::post('/pkl/progres', [PklApiController::class, 'simpanProgres'])->name('pkl.progres.simpan');
+            Route::put('/pkl/progres/{id}', [PklApiController::class, 'ubahProgres'])->name('pkl.progres.ubah');
+            Route::delete('/pkl/progres/{id}', [PklApiController::class, 'hapusProgres'])->name('pkl.progres.hapus');
+            Route::get('/pkl/nilai', [PklApiController::class, 'nilai'])->name('pkl.nilai');
+            Route::post('/pkl/nilai', [PklApiController::class, 'simpanNilai'])->name('pkl.nilai.simpan');
+
+            Route::get('/ukk/soal', [UkkApiController::class, 'soal'])->name('ukk.soal');
+            Route::post('/ukk/soal', [UkkApiController::class, 'simpanSoal'])->name('ukk.soal.simpan');
+            Route::get('/ukk/soal/{id}/berkas', [UkkApiController::class, 'berkasSoal'])->name('ukk.soal.berkas');
+            Route::get('/ukk/progres', [UkkApiController::class, 'progres'])->name('ukk.progres');
+            Route::post('/ukk/progres', [UkkApiController::class, 'simpanProgres'])->name('ukk.progres.simpan');
+            Route::delete('/ukk/progres/{id}', [UkkApiController::class, 'hapusProgres'])->name('ukk.progres.hapus');
+            Route::get('/ukk/bobot', [UkkApiController::class, 'bobot'])->name('ukk.bobot');
+            Route::put('/ukk/bobot', [UkkApiController::class, 'simpanBobot'])->name('ukk.bobot.simpan');
+            Route::get('/ukk/nilai', [UkkApiController::class, 'nilai'])->name('ukk.nilai');
+            Route::post('/ukk/nilai', [UkkApiController::class, 'simpanNilai'])->name('ukk.nilai.simpan');
+            Route::delete('/ukk/nilai/{id}', [UkkApiController::class, 'hapusNilai'])->name('ukk.nilai.hapus');
+            Route::get('/ukk/sertifikat', [UkkApiController::class, 'sertifikat'])->name('ukk.sertifikat');
+            Route::post('/ukk/sertifikat', [UkkApiController::class, 'simpanSertifikat'])->name('ukk.sertifikat.simpan');
+            Route::get('/ukk/sertifikat/{id}/berkas', [UkkApiController::class, 'berkasSertifikat'])->name('ukk.sertifikat.berkas');
+            Route::delete('/ukk/sertifikat/{id}', [UkkApiController::class, 'hapusSertifikat'])->name('ukk.sertifikat.hapus');
+        });
     });
 
     Route::middleware('role:bk')->prefix('/bk')->group(function (): void {

@@ -14,35 +14,10 @@ use Inertia\Response;
 
 final class UkkController extends Controller
 {
+    /** Halaman saja; data dimuat lewat API JSON `/vokasi/api/*`. */
     public function soal(): Response
     {
-        $tahunAktifId = DB::table('tahun_ajaran')->where('is_active', true)->value('id');
-
-        $soal = DB::table('soal_ukk as su')
-            ->join('kelas_tahun_ajaran as kta', 'kta.id', '=', 'su.kelas_tahun_ajaran_id')
-            ->join('kelas as k', 'k.id', '=', 'kta.kelas_id')
-            ->when($tahunAktifId !== null, static fn ($q) => $q->where('kta.tahun_ajaran_id', $tahunAktifId))
-            ->select(['su.id', 'su.judul_tugas', 'su.instruksi', 'su.file_path', 'su.file_nama', 'k.nama_kelas'])
-            ->orderBy('k.nama_kelas')
-            ->get()
-            ->map(static fn (object $row): array => (array) $row)
-            ->values()
-            ->all();
-
-        $rombel = DB::table('kelas_tahun_ajaran as kta')
-            ->join('kelas as k', 'k.id', '=', 'kta.kelas_id')
-            ->when($tahunAktifId !== null, static fn ($q) => $q->where('kta.tahun_ajaran_id', $tahunAktifId))
-            ->select(['kta.id', 'k.nama_kelas'])
-            ->orderBy('k.nama_kelas')
-            ->get()
-            ->map(static fn (object $row): array => (array) $row)
-            ->values()
-            ->all();
-
-        return Inertia::render('Vokasi/Ukk/Soal', [
-            'soal' => $soal,
-            'rombel' => $rombel,
-        ]);
+        return Inertia::render('Vokasi/Ukk/Soal');
     }
 
     public function storeSoal(Request $request): RedirectResponse
@@ -86,26 +61,10 @@ final class UkkController extends Controller
         return back()->with('sukses', 'Soal UKK berhasil dihapus.');
     }
 
+    /** Halaman saja; data dimuat lewat API JSON `/vokasi/api/*`. */
     public function progres(): Response
     {
-        $progres = DB::table('progres_ukk as pu')
-            ->join('siswa as s', 's.id', '=', 'pu.siswa_id')
-            ->join('soal_ukk as su', 'su.id', '=', 'pu.soal_id')
-            ->select(['pu.id', 'pu.tahap', 'pu.deskripsi', 'pu.tanggal', 's.nama_lengkap as siswa_nama', 'su.judul_tugas'])
-            ->orderByDesc('pu.tanggal')
-            ->get()
-            ->map(static fn (object $row): array => (array) $row)
-            ->values()
-            ->all();
-
-        $siswa = DB::table('siswa')->select(['id', 'nama_lengkap'])->orderBy('nama_lengkap')->get()->map(static fn (object $r): array => (array) $r)->values()->all();
-        $soal = DB::table('soal_ukk')->select(['id', 'judul_tugas'])->orderBy('judul_tugas')->get()->map(static fn (object $r): array => (array) $r)->values()->all();
-
-        return Inertia::render('Vokasi/Ukk/Progres', [
-            'progres' => $progres,
-            'siswa' => $siswa,
-            'soal' => $soal,
-        ]);
+        return Inertia::render('Vokasi/Ukk/Progres');
     }
 
     public function storeProgres(Request $request): RedirectResponse
@@ -130,39 +89,10 @@ final class UkkController extends Controller
         return back()->with('sukses', 'Progres UKK berhasil dicatat.');
     }
 
+    /** Halaman saja; data dimuat lewat API JSON `/vokasi/api/*`. */
     public function nilai(): Response
     {
-        $nilai = DB::table('nilai_ukk as nu')
-            ->join('siswa as s', 's.id', '=', 'nu.siswa_id')
-            ->join('soal_ukk as su', 'su.id', '=', 'nu.soal_id')
-            ->select(['nu.*', 's.nisn', 's.nama_lengkap as siswa_nama', 'su.judul_tugas'])
-            ->orderBy('s.nama_lengkap')
-            ->get()
-            ->map(static function (object $row): array {
-                $praktik = is_numeric($row->nilai_praktik) ? (float) $row->nilai_praktik : 0.0;
-                $sikap = is_numeric($row->nilai_sikap) ? (float) $row->nilai_sikap : 0.0;
-
-                return [
-                    'id' => $row->id,
-                    'nisn' => $row->nisn,
-                    'siswa_nama' => $row->siswa_nama,
-                    'judul_tugas' => $row->judul_tugas,
-                    'nilai_praktik' => $row->nilai_praktik,
-                    'nilai_sikap' => $row->nilai_sikap,
-                    'nilai_akhir' => round(($praktik * 70.0 + $sikap * 30.0) / 100.0, 2),
-                ];
-            })
-            ->values()
-            ->all();
-
-        $siswa = DB::table('siswa')->select(['id', 'nama_lengkap'])->orderBy('nama_lengkap')->get()->map(static fn (object $r): array => (array) $r)->values()->all();
-        $soal = DB::table('soal_ukk')->select(['id', 'judul_tugas'])->orderBy('judul_tugas')->get()->map(static fn (object $r): array => (array) $r)->values()->all();
-
-        return Inertia::render('Vokasi/Ukk/Nilai', [
-            'nilai' => $nilai,
-            'siswa' => $siswa,
-            'soal' => $soal,
-        ]);
+        return Inertia::render('Vokasi/Ukk/Nilai');
     }
 
     public function storeNilai(Request $request): RedirectResponse
@@ -204,23 +134,10 @@ final class UkkController extends Controller
         return back()->with('sukses', 'Nilai UKK berhasil disimpan.');
     }
 
+    /** Halaman saja; data dimuat lewat API JSON `/vokasi/api/*`. */
     public function sertifikat(): Response
     {
-        $sertifikat = DB::table('sertifikat_ukk as sc')
-            ->join('siswa as s', 's.id', '=', 'sc.siswa_id')
-            ->select(['sc.*', 's.nisn', 's.nama_lengkap as siswa_nama'])
-            ->orderByDesc('sc.tanggal_terbit')
-            ->get()
-            ->map(static fn (object $row): array => (array) $row)
-            ->values()
-            ->all();
-
-        $siswa = DB::table('siswa')->select(['id', 'nama_lengkap'])->orderBy('nama_lengkap')->get()->map(static fn (object $r): array => (array) $r)->values()->all();
-
-        return Inertia::render('Vokasi/Ukk/Sertifikat', [
-            'sertifikat' => $sertifikat,
-            'siswa' => $siswa,
-        ]);
+        return Inertia::render('Vokasi/Ukk/Sertifikat');
     }
 
     public function storeSertifikat(Request $request): RedirectResponse
