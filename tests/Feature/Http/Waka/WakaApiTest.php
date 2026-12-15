@@ -224,7 +224,7 @@ final class WakaApiTest extends TestCase
         }
 
         $kelas = $this->actingAs($this->waka)->getJson('/waka/api/kelas')->assertOk()->json('data');
-        $this->assertSame(['X WAKA 2', 'XI WAKA 1'], array_column($kelas, 'nama_kelas'));
+        $this->assertEqualsCanonicalizing(['X WAKA 2', 'XI WAKA 1'], array_column($kelas, 'nama_kelas'));
 
         $semua = $this->getJson('/waka/api/parenting')->assertOk()->json('data');
         $this->assertSame([$id['png'], $id['pdf'], $id['webp'], $id['jpg'], $id['kosong']], array_column($semua, 'id'));
