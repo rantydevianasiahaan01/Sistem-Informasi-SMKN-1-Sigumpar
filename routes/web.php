@@ -1,0 +1,360 @@
+<?php
+
+use App\Http\Controllers\Academic\ArsipSuratController;
+use App\Http\Controllers\Academic\GuruController;
+use App\Http\Controllers\Academic\ImportMasterController;
+use App\Http\Controllers\Academic\JadwalController;
+use App\Http\Controllers\Academic\KelasController;
+use App\Http\Controllers\Academic\MapelController;
+use App\Http\Controllers\Academic\PengumumanController;
+use App\Http\Controllers\Academic\PiketController;
+use App\Http\Controllers\Academic\SiswaController;
+use App\Http\Controllers\Academic\TahunAjaranController;
+use App\Http\Controllers\Academic\UpacaraController;
+use App\Http\Controllers\Auth\SessionController;
+use App\Http\Controllers\Bk\BkApiController;
+use App\Http\Controllers\Bk\BkController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Guru\AbsensiGuruApiController;
+use App\Http\Controllers\Guru\AbsensiGuruController;
+use App\Http\Controllers\Guru\AbsensiSiswaApiController;
+use App\Http\Controllers\Guru\AbsensiSiswaController;
+use App\Http\Controllers\Guru\InputNilaiController;
+use App\Http\Controllers\Guru\NilaiApiController;
+use App\Http\Controllers\Guru\PerangkatApiController;
+use App\Http\Controllers\Guru\PerangkatPembelajaranController;
+use App\Http\Controllers\Kepsek\KepsekController;
+use App\Http\Controllers\Profile\ProfileController;
+use App\Http\Controllers\Vocational\PklController;
+use App\Http\Controllers\Vocational\PramukaApiController;
+use App\Http\Controllers\Vocational\PramukaController;
+use App\Http\Controllers\Vocational\UkkController;
+use App\Http\Controllers\Waka\WakaController;
+use App\Http\Controllers\Wali\KebersihanKelasController;
+use App\Http\Controllers\Wali\ParentingController;
+use App\Http\Controllers\Wali\PresensiHarianController;
+use App\Http\Controllers\Wali\RefleksiController;
+use App\Http\Controllers\Wali\RekapNilaiController;
+use App\Http\Controllers\Wali\WaliApiController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('guest')->group(function (): void {
+    Route::get('/login', [SessionController::class, 'create'])->name('login');
+    Route::post('/login', [SessionController::class, 'store'])->name('login.store');
+});
+
+Route::middleware('auth')->group(function (): void {
+    // Daftar tahun ajaran untuk filter halaman (semua peran).
+    Route::get('/tahun-ajaran/daftar', [NilaiApiController::class, 'daftarTahunAjaran'])->name('tahun-ajaran.daftar');
+
+    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/ganti-password', [SessionController::class, 'showForceChangePassword'])->name('password.force');
+    Route::post('/ganti-password', [SessionController::class, 'updatePassword'])->name('password.update');
+    Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
+
+    Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
+    Route::post('/profile/foto', [ProfileController::class, 'uploadFoto'])->name('profile.foto.upload');
+    Route::delete('/profile/foto', [ProfileController::class, 'deleteFoto'])->name('profile.foto.delete');
+    Route::get('/pengumuman/{id}', [PengumumanController::class, 'show'])->name('pengumuman.show');
+
+    Route::middleware('role:tata-usaha')->prefix('/academic')->group(function (): void {
+        Route::get('/tahun-ajaran', [TahunAjaranController::class, 'index'])->name('academic.tahun-ajaran.index');
+        Route::post('/tahun-ajaran', [TahunAjaranController::class, 'store'])->name('academic.tahun-ajaran.store');
+        Route::put('/tahun-ajaran/{id}', [TahunAjaranController::class, 'update'])->name('academic.tahun-ajaran.update');
+        Route::post('/tahun-ajaran/{id}/aktifkan', [TahunAjaranController::class, 'activate'])->name('academic.tahun-ajaran.activate');
+        Route::delete('/tahun-ajaran/{id}', [TahunAjaranController::class, 'destroy'])->name('academic.tahun-ajaran.destroy');
+
+        Route::get('/kelas', [KelasController::class, 'index'])->name('academic.kelas.index');
+        Route::post('/kelas', [KelasController::class, 'store'])->name('academic.kelas.store');
+        Route::put('/kelas/{id}', [KelasController::class, 'update'])->name('academic.kelas.update');
+        Route::delete('/kelas/{id}', [KelasController::class, 'destroy'])->name('academic.kelas.destroy');
+
+        Route::get('/mapel', [MapelController::class, 'index'])->name('academic.mapel.index');
+        Route::post('/mapel', [MapelController::class, 'store'])->name('academic.mapel.store');
+        Route::put('/mapel/{id}', [MapelController::class, 'update'])->name('academic.mapel.update');
+        Route::delete('/mapel/{id}', [MapelController::class, 'destroy'])->name('academic.mapel.destroy');
+
+        Route::get('/guru', [GuruController::class, 'index'])->name('academic.guru.index');
+        Route::post('/guru', [GuruController::class, 'store'])->name('academic.guru.store');
+        Route::put('/guru/{id}', [GuruController::class, 'update'])->name('academic.guru.update');
+        Route::delete('/guru/{id}', [GuruController::class, 'destroy'])->name('academic.guru.destroy');
+        Route::post('/guru/{id}/akun', [GuruController::class, 'buatAkun'])->name('academic.guru.akun');
+        Route::put('/guru/akun/{userId}/peran', [GuruController::class, 'ubahPeran'])->name('academic.guru.akun.peran');
+
+        Route::get('/siswa', [SiswaController::class, 'index'])->name('academic.siswa.index');
+        Route::post('/siswa', [SiswaController::class, 'store'])->name('academic.siswa.store');
+        Route::put('/siswa/{id}', [SiswaController::class, 'update'])->name('academic.siswa.update');
+        Route::delete('/siswa/{id}', [SiswaController::class, 'destroy'])->name('academic.siswa.destroy');
+
+        Route::get('/pengumuman', [PengumumanController::class, 'index'])->name('academic.pengumuman.index');
+        Route::post('/pengumuman', [PengumumanController::class, 'store'])->name('academic.pengumuman.store');
+        Route::put('/pengumuman/{id}', [PengumumanController::class, 'update'])->name('academic.pengumuman.update');
+        Route::delete('/pengumuman/{id}', [PengumumanController::class, 'destroy'])->name('academic.pengumuman.destroy');
+
+        Route::get('/arsip-surat', [ArsipSuratController::class, 'index'])->name('academic.arsip-surat.index');
+        Route::post('/arsip-surat', [ArsipSuratController::class, 'store'])->name('academic.arsip-surat.store');
+
+        Route::get('/jadwal', [JadwalController::class, 'index'])->name('academic.jadwal.index');
+        Route::post('/jadwal/pengampu', [JadwalController::class, 'storePengampu'])->name('academic.jadwal.pengampu.store');
+        Route::delete('/jadwal/pengampu/{id}', [JadwalController::class, 'destroyPengampu'])->name('academic.jadwal.pengampu.destroy');
+        Route::post('/jadwal', [JadwalController::class, 'storeJadwal'])->name('academic.jadwal.store');
+        Route::put('/jadwal/{id}', [JadwalController::class, 'updateJadwal'])->name('academic.jadwal.update');
+        Route::delete('/jadwal/{id}', [JadwalController::class, 'destroyJadwal'])->name('academic.jadwal.destroy');
+
+        Route::get('/piket', [PiketController::class, 'index'])->name('academic.piket.index');
+        Route::post('/piket', [PiketController::class, 'store'])->name('academic.piket.store');
+        Route::put('/piket/{id}', [PiketController::class, 'update'])->name('academic.piket.update');
+        Route::delete('/piket/{id}', [PiketController::class, 'destroy'])->name('academic.piket.destroy');
+
+        Route::get('/upacara', [UpacaraController::class, 'index'])->name('academic.upacara.index');
+        Route::post('/upacara', [UpacaraController::class, 'store'])->name('academic.upacara.store');
+        Route::put('/upacara/{id}', [UpacaraController::class, 'update'])->name('academic.upacara.update');
+        Route::delete('/upacara/{id}', [UpacaraController::class, 'destroy'])->name('academic.upacara.destroy');
+
+        Route::get('/{entitas}/template', [ImportMasterController::class, 'template'])
+            ->whereIn('entitas', ['siswa', 'guru', 'mapel', 'kelas', 'pengampu', 'jadwal', 'piket'])
+            ->name('academic.import.template');
+        Route::post('/{entitas}/import', [ImportMasterController::class, 'import'])
+            ->whereIn('entitas', ['siswa', 'guru', 'mapel', 'kelas', 'pengampu', 'jadwal', 'piket'])
+            ->name('academic.import.store');
+    });
+
+    Route::middleware('role:guru-mapel')->group(function (): void {
+        Route::get('/input-nilai', [InputNilaiController::class, 'index'])->name('guru.input-nilai.index');
+        Route::get('/input-nilai/template', [InputNilaiController::class, 'template'])->name('guru.input-nilai.template');
+        Route::post('/input-nilai/import', [InputNilaiController::class, 'import'])->name('guru.input-nilai.import');
+        Route::post('/input-nilai/bobot', [InputNilaiController::class, 'simpanBobot'])->name('guru.input-nilai.bobot');
+        Route::post('/input-nilai/konversi', [InputNilaiController::class, 'simpanKonversi'])->name('guru.input-nilai.konversi');
+        Route::post('/input-nilai/nilai', [InputNilaiController::class, 'simpanNilai'])->name('guru.input-nilai.nilai');
+        Route::post('/input-nilai/harian', [InputNilaiController::class, 'tambahHarian'])->name('guru.input-nilai.harian');
+        Route::get('/input-nilai/harian/template', [InputNilaiController::class, 'templateHarian'])->name('guru.input-nilai.harian.template');
+        Route::post('/input-nilai/harian/import', [InputNilaiController::class, 'importHarian'])->name('guru.input-nilai.harian.import');
+
+        // API JSON Input Nilai (kontrak sama dengan /api/student/nilai sistem lama).
+        Route::prefix('/guru/nilai')->name('guru.nilai.')->group(function (): void {
+            Route::get('/tahun-ajaran', [NilaiApiController::class, 'daftarTahunAjaran'])->name('tahun-ajaran');
+            Route::get('/pengampu', [NilaiApiController::class, 'daftarPengampu'])->name('pengampu');
+            Route::get('/pengampu/{id}', [NilaiApiController::class, 'tabelNilai'])->name('tabel');
+            Route::put('/pengampu/{id}', [NilaiApiController::class, 'simpanNilai'])->name('simpan');
+            Route::put('/pengampu/{id}/bobot', [NilaiApiController::class, 'simpanBobot'])->name('bobot');
+            Route::put('/pengampu/{id}/konversi-perilaku', [NilaiApiController::class, 'simpanKonversi'])->name('konversi');
+            Route::get('/pengampu/{id}/riwayat', [NilaiApiController::class, 'riwayat'])->name('riwayat');
+            Route::get('/pengampu/{id}/harian', [NilaiApiController::class, 'daftarHarian'])->name('harian.daftar');
+            Route::post('/pengampu/{id}/harian', [NilaiApiController::class, 'buatHarian'])->name('harian.buat');
+            Route::get('/harian/{id}', [NilaiApiController::class, 'detailHarian'])->name('harian.detail');
+            Route::put('/harian/{id}', [NilaiApiController::class, 'simpanHarian'])->name('harian.simpan');
+            Route::delete('/harian/{id}', [NilaiApiController::class, 'hapusHarian'])->name('harian.hapus');
+        });
+
+        Route::get('/absensi-siswa', [AbsensiSiswaController::class, 'index'])->name('guru.absensi-siswa.index');
+        Route::post('/absensi-siswa', [AbsensiSiswaController::class, 'simpan'])->name('guru.absensi-siswa.simpan');
+        Route::prefix('/guru/absensi-siswa')->name('guru.absensi-siswa.api.')->group(function (): void {
+            Route::get('/jadwal', [AbsensiSiswaApiController::class, 'daftarJadwal'])->name('jadwal');
+            Route::get('/pengampu', [AbsensiSiswaApiController::class, 'daftarPengampu'])->name('pengampu');
+            Route::get('/siswa', [AbsensiSiswaApiController::class, 'daftarSiswa'])->name('siswa');
+            Route::get('/data', [AbsensiSiswaApiController::class, 'daftarAbsensi'])->name('data');
+            Route::post('/data', [AbsensiSiswaApiController::class, 'simpan'])->name('simpan');
+            Route::get('/rekap', [AbsensiSiswaApiController::class, 'rekap'])->name('rekap');
+        });
+
+        Route::get('/absensi-guru', [AbsensiGuruController::class, 'index'])->name('guru.absensi-guru.index');
+        Route::post('/absensi-guru', [AbsensiGuruController::class, 'simpan'])->name('guru.absensi-guru.simpan');
+        Route::prefix('/guru/absensi-guru')->name('guru.absensi-guru.api.')->group(function (): void {
+            Route::get('/data', [AbsensiGuruApiController::class, 'riwayat'])->name('riwayat');
+            Route::post('/data', [AbsensiGuruApiController::class, 'simpan'])->name('simpan');
+            Route::get('/foto/{id}/{jenis}', [AbsensiGuruApiController::class, 'foto'])->name('foto');
+        });
+
+        Route::get('/perangkat-pembelajaran', [PerangkatPembelajaranController::class, 'index'])->name('guru.perangkat.index');
+        Route::post('/perangkat-pembelajaran', [PerangkatPembelajaranController::class, 'store'])->name('guru.perangkat.store');
+        Route::delete('/perangkat-pembelajaran/{id}', [PerangkatPembelajaranController::class, 'destroy'])->name('guru.perangkat.destroy');
+        Route::prefix('/guru/perangkat')->name('guru.perangkat.api.')->group(function (): void {
+            Route::get('/data', [PerangkatApiController::class, 'daftar'])->name('daftar');
+            Route::post('/data', [PerangkatApiController::class, 'unggah'])->name('unggah');
+            Route::get('/{id}/berkas', [PerangkatApiController::class, 'berkas'])->name('berkas');
+            Route::delete('/{id}', [PerangkatApiController::class, 'hapus'])->name('hapus');
+        });
+    });
+
+    Route::middleware('role:wali-kelas')->prefix('/wali')->group(function (): void {
+        Route::get('/absensi-siswa', [PresensiHarianController::class, 'index'])->name('wali.absensi.index');
+        Route::get('/absensi-siswa/template', [PresensiHarianController::class, 'template'])->name('wali.absensi.template');
+        Route::post('/absensi-siswa/import', [PresensiHarianController::class, 'import'])->name('wali.absensi.import');
+        Route::post('/absensi-siswa', [PresensiHarianController::class, 'simpan'])->name('wali.absensi.simpan');
+
+        Route::get('/rekap-nilai', [RekapNilaiController::class, 'index'])->name('wali.rekap-nilai.index');
+
+        Route::get('/parenting', [ParentingController::class, 'index'])->name('wali.parenting.index');
+        Route::post('/parenting', [ParentingController::class, 'store'])->name('wali.parenting.store');
+        Route::delete('/parenting/{id}', [ParentingController::class, 'destroy'])->name('wali.parenting.destroy');
+
+        Route::get('/kebersihan-kelas', [KebersihanKelasController::class, 'index'])->name('wali.kebersihan.index');
+        Route::post('/kebersihan-kelas', [KebersihanKelasController::class, 'store'])->name('wali.kebersihan.store');
+        Route::delete('/kebersihan-kelas/{id}', [KebersihanKelasController::class, 'destroy'])->name('wali.kebersihan.destroy');
+
+        Route::get('/refleksi', [RefleksiController::class, 'index'])->name('wali.refleksi.index');
+        Route::post('/refleksi', [RefleksiController::class, 'store'])->name('wali.refleksi.store');
+        Route::delete('/refleksi/{id}', [RefleksiController::class, 'destroy'])->name('wali.refleksi.destroy');
+
+        Route::prefix('/api')->name('wali.api.')->group(function (): void {
+            Route::get('/kelas', [WaliApiController::class, 'kelas'])->name('kelas');
+            Route::get('/kelas/{id}/mapel', [WaliApiController::class, 'mapelKelas'])->name('kelas.mapel');
+            Route::get('/presensi/siswa', [WaliApiController::class, 'siswaPresensi'])->name('presensi.siswa');
+            Route::get('/presensi/rekap', [WaliApiController::class, 'rekapPresensi'])->name('presensi.rekap');
+            Route::get('/presensi/rekap-mapel', [WaliApiController::class, 'rekapMapel'])->name('presensi.rekap-mapel');
+            Route::get('/presensi', [WaliApiController::class, 'presensi'])->name('presensi');
+            Route::post('/presensi', [WaliApiController::class, 'simpanPresensi'])->name('presensi.simpan');
+            Route::get('/rekap-nilai', [WaliApiController::class, 'rekapNilai'])->name('rekap-nilai');
+            Route::get('/refleksi', [WaliApiController::class, 'refleksi'])->name('refleksi');
+            Route::post('/refleksi', [WaliApiController::class, 'simpanRefleksi'])->name('refleksi.simpan');
+            Route::get('/parenting', [WaliApiController::class, 'parenting'])->name('parenting');
+            Route::post('/parenting', [WaliApiController::class, 'simpanParenting'])->name('parenting.simpan');
+            Route::get('/parenting/{id}/dokumentasi', [WaliApiController::class, 'dokumentasiParenting'])->name('parenting.dokumentasi');
+            Route::get('/kebersihan', [WaliApiController::class, 'kebersihan'])->name('kebersihan');
+            Route::post('/kebersihan', [WaliApiController::class, 'simpanKebersihan'])->name('kebersihan.simpan');
+            Route::get('/kebersihan/{id}/foto', [WaliApiController::class, 'fotoKebersihan'])->name('kebersihan.foto');
+        });
+    });
+
+    Route::middleware('role:pramuka')->group(function (): void {
+        Route::get('/vocational/absensi', [PramukaController::class, 'absensi'])->name('pramuka.absensi.index');
+        Route::post('/vocational/absensi', [PramukaController::class, 'simpanAbsensi'])->name('pramuka.absensi.simpan');
+        Route::get('/pramuka/silabus', [PramukaController::class, 'silabus'])->name('pramuka.silabus.index');
+        Route::post('/pramuka/silabus', [PramukaController::class, 'storeSilabus'])->name('pramuka.silabus.store');
+        Route::delete('/pramuka/silabus/{id}', [PramukaController::class, 'destroySilabus'])->name('pramuka.silabus.destroy');
+        Route::get('/pramuka/laporan', [PramukaController::class, 'laporan'])->name('pramuka.laporan.index');
+        Route::post('/pramuka/laporan', [PramukaController::class, 'storeLaporan'])->name('pramuka.laporan.store');
+        Route::delete('/pramuka/laporan/{id}', [PramukaController::class, 'destroyLaporan'])->name('pramuka.laporan.destroy');
+
+        Route::prefix('/pramuka/api')->name('pramuka.api.')->group(function (): void {
+            Route::get('/kelas', [PramukaApiController::class, 'kelas'])->name('kelas');
+            Route::get('/siswa', [PramukaApiController::class, 'siswa'])->name('siswa');
+            Route::get('/absensi/rekap', [PramukaApiController::class, 'rekap'])->name('absensi.rekap');
+            Route::get('/absensi', [PramukaApiController::class, 'absensi'])->name('absensi');
+            Route::post('/absensi', [PramukaApiController::class, 'simpanAbsensi'])->name('absensi.simpan');
+            Route::get('/silabus', [PramukaApiController::class, 'silabus'])->name('silabus');
+            Route::post('/silabus', [PramukaApiController::class, 'simpanSilabus'])->name('silabus.simpan');
+            Route::get('/silabus/{id}/berkas', [PramukaApiController::class, 'berkasSilabus'])->name('silabus.berkas');
+            Route::delete('/silabus/{id}', [PramukaApiController::class, 'hapusSilabus'])->name('silabus.hapus');
+            Route::get('/laporan', [PramukaApiController::class, 'laporan'])->name('laporan');
+            Route::post('/laporan', [PramukaApiController::class, 'simpanLaporan'])->name('laporan.simpan');
+            Route::get('/laporan/{id}/berkas', [PramukaApiController::class, 'berkasLaporan'])->name('laporan.berkas');
+            Route::delete('/laporan/{id}', [PramukaApiController::class, 'hapusLaporan'])->name('laporan.hapus');
+        });
+    });
+
+    Route::middleware('role:vokasi')->prefix('/vokasi')->group(function (): void {
+        Route::get('/lokasi-pkl', [PklController::class, 'lokasi'])->name('vokasi.pkl.lokasi');
+        Route::post('/lokasi-pkl/perusahaan', [PklController::class, 'storePerusahaan'])->name('vokasi.pkl.perusahaan.store');
+        Route::delete('/lokasi-pkl/perusahaan/{id}', [PklController::class, 'destroyPerusahaan'])->name('vokasi.pkl.perusahaan.destroy');
+        Route::post('/lokasi-pkl/penempatan', [PklController::class, 'storePenempatan'])->name('vokasi.pkl.penempatan.store');
+
+        Route::get('/progres-pkl', [PklController::class, 'progres'])->name('vokasi.pkl.progres');
+        Route::post('/progres-pkl', [PklController::class, 'storeProgres'])->name('vokasi.pkl.progres.store');
+
+        Route::get('/nilai-pkl', [PklController::class, 'nilai'])->name('vokasi.pkl.nilai');
+        Route::post('/nilai-pkl', [PklController::class, 'storeNilai'])->name('vokasi.pkl.nilai.store');
+
+        Route::get('/perpindahan-pkl', [PklController::class, 'perpindahan'])->name('vokasi.pkl.perpindahan');
+        Route::post('/perpindahan-pkl', [PklController::class, 'storePerpindahan'])->name('vokasi.pkl.perpindahan.store');
+
+        Route::get('/soal-ukk', [UkkController::class, 'soal'])->name('vokasi.ukk.soal');
+        Route::post('/soal-ukk', [UkkController::class, 'storeSoal'])->name('vokasi.ukk.soal.store');
+        Route::delete('/soal-ukk/{id}', [UkkController::class, 'destroySoal'])->name('vokasi.ukk.soal.destroy');
+
+        Route::get('/progres-ukk', [UkkController::class, 'progres'])->name('vokasi.ukk.progres');
+        Route::post('/progres-ukk', [UkkController::class, 'storeProgres'])->name('vokasi.ukk.progres.store');
+
+        Route::get('/nilai-ukk', [UkkController::class, 'nilai'])->name('vokasi.ukk.nilai');
+        Route::post('/nilai-ukk', [UkkController::class, 'storeNilai'])->name('vokasi.ukk.nilai.store');
+
+        Route::get('/sertifikat-ukk', [UkkController::class, 'sertifikat'])->name('vokasi.ukk.sertifikat');
+        Route::post('/sertifikat-ukk', [UkkController::class, 'storeSertifikat'])->name('vokasi.ukk.sertifikat.store');
+    });
+
+    Route::middleware('role:bk')->prefix('/bk')->group(function (): void {
+        Route::get('/pemanggilan', [BkController::class, 'pemanggilan'])->name('bk.pemanggilan.index');
+        Route::get('/pemanggilan/riwayat', [BkController::class, 'riwayatPemanggilan'])->name('bk.pemanggilan.riwayat');
+        Route::post('/pemanggilan', [BkController::class, 'storePemanggilan'])->name('bk.pemanggilan.store');
+        Route::put('/pemanggilan/{id}', [BkController::class, 'updatePemanggilan'])->name('bk.pemanggilan.update');
+
+        Route::get('/pendampingan', [BkController::class, 'pendampingan'])->name('bk.pendampingan.index');
+        Route::get('/pendampingan/riwayat', [BkController::class, 'riwayatPendampingan'])->name('bk.pendampingan.riwayat');
+        Route::post('/pendampingan', [BkController::class, 'storePendampingan'])->name('bk.pendampingan.store');
+        Route::post('/pendampingan/{id}/selesai', [BkController::class, 'selesaikanPendampingan'])->name('bk.pendampingan.selesai');
+
+        Route::get('/pengembalian', [BkController::class, 'pengembalian'])->name('bk.pengembalian.index');
+        Route::get('/pengembalian/riwayat', [BkController::class, 'riwayatPengembalian'])->name('bk.pengembalian.riwayat');
+        Route::post('/pengembalian', [BkController::class, 'storePengembalian'])->name('bk.pengembalian.store');
+
+        Route::post('/orang-tua', [BkController::class, 'storeOrangTua'])->name('bk.orang-tua.store');
+        Route::post('/lampiran', [BkController::class, 'uploadLampiran'])->name('bk.lampiran.store');
+    });
+
+    // API JSON BK (meniru /api/student/bk sistem lama). Hak akses rinci diperiksa di controller.
+    Route::middleware('role:bk,kepala-sekolah')->prefix('/bk/api')->name('bk.api.')->group(function (): void {
+        Route::get('/siswa', [BkApiController::class, 'cariSiswa'])->name('siswa');
+        Route::get('/siswa/{id}', [BkApiController::class, 'profilSiswa'])->name('siswa.profil');
+        Route::post('/siswa/{id}/orang-tua', [BkApiController::class, 'simpanOrangTua'])->name('siswa.orang-tua');
+
+        Route::get('/pemanggilan', [BkApiController::class, 'daftarPemanggilan'])->name('pemanggilan');
+        Route::post('/pemanggilan', [BkApiController::class, 'buatPemanggilan'])->name('pemanggilan.buat');
+        Route::get('/pemanggilan/{id}', [BkApiController::class, 'detailPemanggilan'])->name('pemanggilan.detail');
+        Route::put('/pemanggilan/{id}', [BkApiController::class, 'ubahPemanggilan'])->name('pemanggilan.ubah');
+
+        Route::get('/pendampingan', [BkApiController::class, 'daftarPendampingan'])->name('pendampingan');
+        Route::post('/pendampingan', [BkApiController::class, 'buatPendampingan'])->name('pendampingan.buat');
+        Route::get('/pendampingan/{id}', [BkApiController::class, 'detailPendampingan'])->name('pendampingan.detail');
+        Route::put('/pendampingan/{id}', [BkApiController::class, 'ubahPendampingan'])->name('pendampingan.ubah');
+
+        Route::get('/pengembalian', [BkApiController::class, 'daftarPengembalian'])->name('pengembalian');
+        Route::post('/pengembalian', [BkApiController::class, 'ajukanPengembalian'])->name('pengembalian.ajukan');
+        Route::get('/pengembalian/{id}', [BkApiController::class, 'detailPengembalian'])->name('pengembalian.detail');
+        Route::get('/pengembalian/{id}/riwayat', [BkApiController::class, 'riwayatPengembalian'])->name('pengembalian.riwayat');
+        Route::put('/pengembalian/{id}', [BkApiController::class, 'ubahPengembalian'])->name('pengembalian.ubah');
+        Route::post('/pengembalian/{id}/keputusan', [BkApiController::class, 'putuskanPengembalian'])->name('pengembalian.keputusan');
+        Route::post('/pengembalian/{id}/selesai', [BkApiController::class, 'selesaikanPengembalian'])->name('pengembalian.selesai');
+
+        Route::get('/lampiran', [BkApiController::class, 'daftarLampiran'])->name('lampiran');
+        Route::post('/lampiran', [BkApiController::class, 'unggahLampiran'])->name('lampiran.unggah');
+        Route::get('/lampiran/{id}', [BkApiController::class, 'unduhLampiran'])->name('lampiran.unduh');
+
+        Route::get('/surat/pratinjau', [BkApiController::class, 'pratinjauSurat'])->name('surat.pratinjau');
+        Route::get('/surat', [BkApiController::class, 'daftarSurat'])->name('surat');
+        Route::post('/surat', [BkApiController::class, 'terbitkanSurat'])->name('surat.terbitkan');
+        Route::get('/surat/{id}', [BkApiController::class, 'detailSurat'])->name('surat.detail');
+    });
+
+    Route::middleware('role:kepala-sekolah')->prefix('/kepsek')->group(function (): void {
+        Route::get('/absensi-guru', [KepsekController::class, 'absensiGuru'])->name('kepsek.absensi-guru');
+        Route::get('/absensi-siswa', [KepsekController::class, 'absensiSiswa'])->name('kepsek.absensi-siswa');
+        Route::get('/perangkat-ajar', [KepsekController::class, 'perangkatAjar'])->name('kepsek.perangkat');
+        Route::post('/perangkat-ajar/{id}/review', [KepsekController::class, 'reviewPerangkat'])->name('kepsek.perangkat.review');
+        Route::get('/evaluasi-kinerja', [KepsekController::class, 'evaluasiKinerja'])->name('kepsek.evaluasi');
+        Route::get('/evaluasi-kinerja/template', [KepsekController::class, 'templateEvaluasi'])->name('kepsek.evaluasi.template');
+        Route::post('/evaluasi-kinerja/import', [KepsekController::class, 'importEvaluasi'])->name('kepsek.evaluasi.import');
+        Route::post('/evaluasi-kinerja', [KepsekController::class, 'storeEvaluasi'])->name('kepsek.evaluasi.store');
+        Route::put('/evaluasi-kinerja/{id}', [KepsekController::class, 'updateEvaluasi'])->name('kepsek.evaluasi.update');
+        Route::delete('/evaluasi-kinerja/{id}', [KepsekController::class, 'destroyEvaluasi'])->name('kepsek.evaluasi.destroy');
+        Route::get('/pkl', [KepsekController::class, 'pkl'])->name('kepsek.pkl');
+        Route::get('/ukk', [KepsekController::class, 'ukk'])->name('kepsek.ukk');
+        Route::get('/persetujuan-pengembalian', [KepsekController::class, 'persetujuanPengembalian'])->name('kepsek.pengembalian');
+        Route::post('/persetujuan-pengembalian/{id}/keputusan', [KepsekController::class, 'keputusanPengembalian'])->name('kepsek.pengembalian.keputusan');
+        Route::get('/rekap-nilai-final', [KepsekController::class, 'rekapNilaiFinal'])->name('kepsek.rekap-nilai');
+    });
+
+    Route::middleware('role:waka-sekolah')->prefix('/waka')->group(function (): void {
+        Route::get('/kurikulum', [WakaController::class, 'kurikulum'])->name('waka.kurikulum');
+        Route::post('/kurikulum/program', [WakaController::class, 'storeProgram'])->name('waka.kurikulum.program');
+        Route::put('/kurikulum/program/{id}', [WakaController::class, 'updateProgram'])->name('waka.kurikulum.program.update');
+        Route::delete('/kurikulum/program/{id}', [WakaController::class, 'destroyProgram'])->name('waka.kurikulum.program.destroy');
+        Route::post('/kurikulum/supervisi', [WakaController::class, 'storeSupervisi'])->name('waka.kurikulum.supervisi');
+        Route::put('/kurikulum/supervisi/{id}', [WakaController::class, 'updateSupervisi'])->name('waka.kurikulum.supervisi.update');
+        Route::delete('/kurikulum/supervisi/{id}', [WakaController::class, 'destroySupervisi'])->name('waka.kurikulum.supervisi.destroy');
+        Route::get('/jadwal', [WakaController::class, 'jadwal'])->name('waka.jadwal');
+        Route::get('/absensi-guru', [WakaController::class, 'absensiGuru'])->name('waka.absensi-guru');
+        Route::get('/perangkat', [WakaController::class, 'perangkat'])->name('waka.perangkat');
+        Route::post('/perangkat/{id}/review', [WakaController::class, 'reviewPerangkat'])->name('waka.perangkat.review');
+        Route::get('/parenting', [WakaController::class, 'parenting'])->name('waka.parenting');
+    });
+});
