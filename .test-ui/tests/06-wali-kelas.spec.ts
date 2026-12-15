@@ -7,22 +7,18 @@ test.describe('TS-06: Wali Kelas', () => {
         await loginAs(page, 'walikelas.demo');
     });
 
-    test('TC-06.1: Presensi Harian Kelas — Modal & Impor Excel/JSON', async ({ page }) => {
+    test('TC-06.1: Presensi Kelas — tab Presensi, Riwayat, Rekap, Rekap Mapel', async ({ page }) => {
         await page.goto('/wali/absensi-siswa');
-        await expect(page.getByRole('heading', { name: 'Presensi Harian Kelas' })).toBeVisible();
-        await expect(page.getByRole('link', { name: 'Template Excel (.xlsx)' })).toBeVisible();
-
-        const catatBtn = page.getByRole('button', { name: 'Catat Presensi Harian' });
-        if (await catatBtn.isVisible()) {
-            await catatBtn.click();
-            await expect(page.getByRole('heading', { name: /Catat Presensi Harian/ })).toBeVisible();
-            await page.getByRole('button', { name: 'Batal' }).click();
+        await expect(page.getByRole('heading', { level: 1, name: 'Presensi Kelas' })).toBeVisible();
+        for (const tab of ['Riwayat', 'Rekap', 'Rekap Mapel', 'Presensi']) {
+            await page.getByRole('button', { name: tab, exact: true }).click();
         }
+        await expect(page.getByRole('button', { name: 'Menu aksi' })).toBeVisible();
     });
 
     test('TC-06.2: Rekap Nilai Kelas Perwalian', async ({ page }) => {
         await page.goto('/wali/rekap-nilai');
-        await expect(page.getByRole('heading', { name: /Rekap Nilai/i })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1, name: /Rekap Nilai/i })).toBeVisible();
     });
 
     test('TC-06.3: Parenting, Kebersihan Kelas, & Refleksi', async ({ page }) => {

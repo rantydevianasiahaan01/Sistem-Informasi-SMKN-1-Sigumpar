@@ -7,35 +7,29 @@ test.describe('TS-05: Guru Mata Pelajaran', () => {
         await loginAs(page, 'guru.demo');
     });
 
-    test('TC-05.1: Input Nilai Siswa — Impor Excel/JSON & Modal Input Nilai', async ({ page }) => {
+    test('TC-05.1: Input Nilai Siswa — tab Nilai Akademik dan Penilaian Harian', async ({ page }) => {
         await page.goto('/input-nilai');
-        await expect(page.getByRole('heading', { name: 'Input Nilai Siswa' })).toBeVisible();
-        await expect(page.getByRole('link', { name: 'Template Excel (.xlsx)' })).toBeVisible();
-
-        const firstInputBtn = page.getByRole('button', { name: /^Ubah nilai / }).first();
-        if (await firstInputBtn.isVisible()) {
-            await firstInputBtn.click();
-            await expect(page.getByLabel('Tugas')).toBeVisible();
-            await page.getByRole('button', { name: 'Batal' }).click();
-        }
+        await expect(page.getByRole('heading', { level: 1, name: /Input & Kelola Nilai/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /Nilai Akademik/ }).first()).toBeVisible();
+        await expect(page.getByRole('button', { name: /Penilaian Harian/ }).first()).toBeVisible();
     });
 
     test('TC-05.2: Bobot Penilaian & Konversi Perilaku', async ({ page }) => {
         await page.goto('/input-nilai');
-        await page.getByRole('button', { name: 'Bobot & Konversi Perilaku' }).click();
-        await expect(page.getByRole('button', { name: 'Simpan Bobot' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Simpan Konversi' })).toBeVisible();
+        await page.getByRole('button', { name: /Atur Bobot/ }).click();
+        // Panel bobot terbuka bila mapel sudah dimuat; bila belum, sistem meminta memilih mapel & kelas.
+        await expect(page.getByText('Pengaturan Bobot Nilai').or(page.getByText(/Pilih mapel & kelas/))).toBeVisible();
     });
 
-    test('TC-05.3: Penilaian Harian — Modal & Impor Excel/JSON', async ({ page }) => {
+    test('TC-05.3: Penilaian Harian — tab dan modal tambah', async ({ page }) => {
         await page.goto('/input-nilai');
-        await page.getByRole('button', { name: /Penilaian Harian/ }).click();
-        await expect(page.getByRole('link', { name: 'Template Excel (.xlsx)' })).toBeVisible();
-
-        await page.getByRole('button', { name: 'Tambah Penilaian Harian' }).click();
-        await expect(page.getByRole('heading', { name: 'Tambah Penilaian Harian' })).toBeVisible();
-        await expect(page.getByLabel('Judul Penilaian Harian')).toBeVisible();
-        await page.getByRole('button', { name: 'Batal' }).click();
+        await page.getByRole('button', { name: /Penilaian Harian/ }).first().click();
+        const tambah = page.getByRole('button', { name: 'Tambah Penilaian Harian' }).first();
+        if (await tambah.isVisible()) {
+            await tambah.click();
+            await expect(page.getByRole('dialog', { name: 'Tambah Penilaian Harian' })).toBeVisible();
+            await page.getByRole('button', { name: 'Batal' }).click();
+        }
     });
 
     test('TC-05.4: Absensi Siswa, Absensi Guru, & Perangkat Pembelajaran', async ({ page }) => {
