@@ -32,6 +32,7 @@ use App\Http\Controllers\Guru\NilaiApiController;
 use App\Http\Controllers\Guru\PerangkatApiController;
 use App\Http\Controllers\Guru\PerangkatPembelajaranController;
 use App\Http\Controllers\Kepsek\KepsekController;
+use App\Http\Controllers\Pimpinan\PimpinanApiController;
 use App\Http\Controllers\Profile\ProfileController;
 use App\Http\Controllers\Vocational\PklApiController;
 use App\Http\Controllers\Vocational\PklController;
@@ -403,8 +404,18 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/pkl', [KepsekController::class, 'pkl'])->name('kepsek.pkl');
         Route::get('/ukk', [KepsekController::class, 'ukk'])->name('kepsek.ukk');
         Route::get('/persetujuan-pengembalian', [KepsekController::class, 'persetujuanPengembalian'])->name('kepsek.pengembalian');
-        Route::post('/persetujuan-pengembalian/{id}/keputusan', [KepsekController::class, 'keputusanPengembalian'])->name('kepsek.pengembalian.keputusan');
+        Route::get('/persetujuan-pengembalian/{id}', [KepsekController::class, 'tinjauPengembalian'])->name('kepsek.pengembalian.tinjau');
         Route::get('/rekap-nilai-final', [KepsekController::class, 'rekapNilaiFinal'])->name('kepsek.rekap-nilai');
+    });
+
+    // API baca bersama Kepala Sekolah & Waka: rekap kelas/nilai (WaliApiController tanpa batas wali) dan absensi guru.
+    Route::middleware('role:kepala-sekolah,waka-sekolah')->prefix('/pimpinan/api')->name('pimpinan.api.')->group(function (): void {
+        Route::get('/kelas', [WaliApiController::class, 'kelas'])->name('kelas');
+        Route::get('/kelas/{id}/mapel', [WaliApiController::class, 'mapelKelas'])->name('kelas.mapel');
+        Route::get('/presensi/rekap-mapel', [WaliApiController::class, 'rekapMapel'])->name('rekap-mapel');
+        Route::get('/rekap-nilai', [WaliApiController::class, 'rekapNilai'])->name('rekap-nilai');
+        Route::get('/absensi-guru', [PimpinanApiController::class, 'absensiGuru'])->name('absensi-guru');
+        Route::get('/absensi-guru/{id}/foto/{jenis}', [PimpinanApiController::class, 'fotoAbsensiGuru'])->name('absensi-guru.foto');
     });
 
     Route::middleware('role:waka-sekolah')->prefix('/waka')->group(function (): void {

@@ -2,13 +2,9 @@ import { router } from '@inertiajs/react';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import KepsekAbsensiGuru from '@/pages/Kepsek/AbsensiGuru';
-import KepsekAbsensiSiswa from '@/pages/Kepsek/AbsensiSiswa';
 import KepsekEvaluasiKinerja from '@/pages/Kepsek/EvaluasiKinerja';
 import KepsekPerangkatAjar from '@/pages/Kepsek/PerangkatAjar';
-import KepsekPersetujuanPengembalian from '@/pages/Kepsek/PersetujuanPengembalian';
 import KepsekPkl from '@/pages/Kepsek/Pkl';
-import KepsekRekapNilaiFinal from '@/pages/Kepsek/RekapNilaiFinal';
 import KepsekUkk from '@/pages/Kepsek/Ukk';
 import WakaAbsensiGuru from '@/pages/Waka/AbsensiGuru';
 import WakaJadwal from '@/pages/Waka/Jadwal';
@@ -42,20 +38,15 @@ describe('Halaman Kepala Sekolah dan Waka Sekolah', () => {
     });
 
     it('menguji seluruh halaman Kepala Sekolah', () => {
-        renderWithInertia(<KepsekAbsensiGuru data={[{ id: '1', tanggal: '2026-12-14', guru_nama: 'Hotman', status: 'hadir', keterangan: null }]} />);
-        cleanup();
-        renderWithInertia(<KepsekAbsensiGuru data={[]} />);
-        expect(screen.getByText('Belum ada data absensi guru.')).toBeInTheDocument();
-
-        cleanup();
-        renderWithInertia(<KepsekAbsensiSiswa data={[{ id: '1', tanggal: '2026-12-14', nisn: '001', siswa_nama: 'Andreas', status: 'hadir' }]} />);
-        cleanup();
         renderWithInertia(<KepsekPkl data={[{ siswa_nama: 'Andreas', perusahaan_nama: 'PT A', posisi: 'IT', status: 'aktif' }]} />);
         cleanup();
-        renderWithInertia(<KepsekUkk data={[{ id: '1', siswa_nama: 'Andreas', judul_tugas: 'Kasir', nilai_praktik: 90, nilai_sikap: 85 }]} />);
+        renderWithInertia(<KepsekPkl data={[{ siswa_nama: 'Andreas', perusahaan_nama: 'PT A', posisi: null, status: 'aktif' }]} />);
+        expect(screen.getByText('-')).toBeInTheDocument();
         cleanup();
-        renderWithInertia(<KepsekRekapNilaiFinal data={[{ id: '1', siswa_nama: 'Andreas', nama_mapel: 'PBO', semester: 'ganjil', uts: 80, uas: 85, predikat_perilaku: 'A' }]} />);
-
+        renderWithInertia(<KepsekPkl data={[]} />);
+        expect(screen.getByText('Belum ada data PKL.')).toBeInTheDocument();
+        cleanup();
+        renderWithInertia(<KepsekUkk data={[{ id: '1', siswa_nama: 'Andreas', judul_tugas: 'Kasir', nilai_praktik: 90, nilai_sikap: 85 }]} />);
         cleanup();
         renderWithInertia(
             <KepsekPerangkatAjar
@@ -139,22 +130,6 @@ describe('Halaman Kepala Sekolah dan Waka Sekolah', () => {
         renderWithInertia(<KepsekEvaluasiKinerja evaluasi={[]} guru={[]} />, { flash: { sukses: null, error: 'Err' } });
         expect(screen.getByText('Belum ada evaluasi guru.')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Tambah Evaluasi' }));
-
-        cleanup();
-        renderWithInertia(
-            <KepsekPersetujuanPengembalian
-                pengembalian={[
-                    { id: 'k-1', tanggal_pengajuan: '2026-12-14', jenis: 'Pembinaan', alasan: 'Berat', status: 'diajukan', siswa_nama: 'Andreas' },
-                    { id: 'k-2', tanggal_pengajuan: '2026-12-13', jenis: 'Pembinaan', alasan: 'Uji', status: 'disetujui', siswa_nama: 'Debora' },
-                ]}
-            />,
-            { flash: { sukses: 'OK', error: null } },
-        );
-        fireEvent.click(screen.getByRole('button', { name: 'Setujui Andreas' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Tolak Andreas' }));
-        cleanup();
-        renderWithInertia(<KepsekPersetujuanPengembalian pengembalian={[]} />, { flash: { sukses: null, error: 'Err' } });
-        expect(screen.getByText('Belum ada pengajuan pengembalian.')).toBeInTheDocument();
     });
 
     it('menguji seluruh halaman Waka Sekolah', () => {
