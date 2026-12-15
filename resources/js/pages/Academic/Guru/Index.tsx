@@ -1,594 +1,349 @@
-import { useState } from 'react';
-import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { KeyRound, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { useEffect, useState } from 'react';
+import { Head } from '@inertiajs/react';
 
-import ImportMasterBar from '@/components/ImportMasterBar';
-import Modal from '@/components/Modal';
+import { unduhExcel } from '@/features/bersama/excel';
+import { downloadExcelTemplate, pickField } from '@/features/bersama/importExcel';
+import MenuAksi from '@/features/input-nilai/MenuAksi';
+import { type GuruTu, type IsianAkun, type IsianGuru, type Peran, tuApi } from '@/features/tu/api';
+import { GagalBaris, imporExcel } from '@/features/tu/impor';
+import { BarisKosongTu, BarisMemuatTu, CariTu, cocok, Isian, KepalaTu, kelasSel, MenuBaris, PaginasiTu, PanelHapus, PanelSamping } from '@/features/tu/Komponen';
+import useDaftarTu, { jalankan } from '@/features/tu/useDaftarTu';
+import usePagination from '@/hooks/usePagination';
 import AppLayout from '@/layouts/AppLayout';
-import type { SharedProps } from '@/types';
 
-export interface GuruItem {
-    id: string;
-    nip: string | null;
-    nama_lengkap: string;
-    email: string | null;
-    no_telepon: string | null;
-    jabatan: string | null;
+export const WARNA_PERAN: Record<string, string> = {
+    'guru-mapel': 'bg-blue-100 text-blue-700',
+    'wali-kelas': 'bg-purple-100 text-purple-700',
+    'kepala-sekolah': 'bg-red-100 text-red-700',
+    'waka-sekolah': 'bg-orange-100 text-orange-700',
+    'tata-usaha': 'bg-teal-100 text-teal-700',
+    pramuka: 'bg-green-100 text-green-700',
+    vokasi: 'bg-amber-100 text-amber-700',
+    bk: 'bg-pink-100 text-pink-700',
+};
+
+/** Label peran dari tabel roles; nama yang tidak dikenal dirapikan ("guru-mapel" → "Guru Mapel"). */
+export const labelPeran = (peran: Peran[], nama: string): string =>
+    peran.find((p) => p.nama === nama)?.label ??
+    nama
+        .split('-')
+        .map((k) => k.charAt(0).toUpperCase() + k.slice(1))
+        .join(' ');
+
+const AKUN_BARU: Required<IsianAkun> = { buat: true, username: '', password: '', roles: ['guru-mapel'] };
+
+interface DialogProps {
+    awal: GuruTu | null;
+    peran: Peran[];
+    onTutup: () => void;
+    onBerhasil: () => void;
 }
 
-export interface AkunGuruItem {
-    id: string;
-    guru_id: string;
-    username: string;
-    role_id?: string;
-    role_nama: string;
-    role_label: string;
-    is_aktif: boolean;
-    /** Semua peran akun (K-30): peran utama lebih dulu. */
-    peran?: RoleOption[];
-}
+function DialogGuru({ awal, peran, onTutup, onBerhasil }: DialogProps) {
+    const [isi, setIsi] = useState({
+        nip: awal?.nip ?? '',
+        nama_lengkap: awal?.nama_lengkap ?? '',
+        email: awal?.email ?? '',
+        no_telepon: awal?.no_telepon ?? '',
+    });
+    const punyaAkun = awal?.akun ?? null;
+    // Guru yang sudah punya akun: peran diisi dari akunnya, password kosong = tidak diganti.
+    const [akun, setAkun] = useState<Required<IsianAkun>>(
+        punyaAkun ? { buat: false, username: punyaAkun.username, password: '', roles: punyaAkun.roles } : AKUN_BARU,
+    );
+    const [menyimpan, setMenyimpan] = useState(false);
+    const isiAkun = punyaAkun !== null || akun.buat;
 
-export interface RoleOption {
-    id: string;
-    nama: string;
-    label: string;
-}
-
-/** Daftar peran akun; data lama tanpa `peran` memakai peran utama saja. */
-export function peranAkun(akun: AkunGuruItem): RoleOption[] {
-    return akun.peran ?? [{ id: akun.role_id ?? '', nama: akun.role_nama, label: akun.role_label }];
-}
-
-interface PilihPeranProps {
-    idPrefix: string;
-    roles: RoleOption[];
-    terpilih: string[];
-    onChange: (ids: string[]) => void;
-}
-
-/** Kotak centang peran. Peran yang dicentang pertama menjadi peran utama. */
-function PilihPeran({ idPrefix, roles, terpilih, onChange }: PilihPeranProps) {
-    const ubah = (id: string, centang: boolean) => {
-        onChange(centang ? [...terpilih, id] : terpilih.filter((x) => x !== id));
+    const simpan = async () => {
+        setMenyimpan(true);
+        const data: IsianGuru = {
+            nip: isi.nip.trim() || null,
+            nama_lengkap: isi.nama_lengkap,
+            email: isi.email.trim() || null,
+            no_telepon: isi.no_telepon.trim() || null,
+            ...(isiAkun ? { akun: punyaAkun ? { password: akun.password, roles: akun.roles } : akun } : {}),
+        };
+        const ok = await jalankan(
+            () => (awal ? tuApi.ubahGuru(awal.id, data) : tuApi.buatGuru(data)),
+            awal ? 'Data guru berhasil diperbarui!' : 'Guru baru berhasil ditambahkan!',
+            'Gagal menyimpan data guru.',
+        );
+        setMenyimpan(false);
+        if (ok) {
+            onBerhasil();
+            onTutup();
+        }
     };
+
+    const gantiPeran = (nama: string, centang: boolean) =>
+        setAkun({ ...akun, roles: centang ? [...akun.roles, nama] : akun.roles.filter((r) => r !== nama) });
 
     return (
-        <fieldset>
-            <legend className="mb-1 block text-xs font-semibold text-gray-600">
-                Peran (boleh lebih dari satu)
-            </legend>
-            <div className="grid grid-cols-2 gap-2">
-                {roles.map((r) => (
-                    <label
-                        key={r.id}
-                        htmlFor={`${idPrefix}-${r.id}`}
-                        className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700"
-                    >
+        <PanelSamping
+            judul={awal ? 'Edit Data Guru' : 'Tambah Guru Baru'}
+            onTutup={onTutup}
+            onSimpan={() => void simpan()}
+            menyimpan={menyimpan}
+            labelSimpan="Simpan Data"
+            simpanNonaktif={isiAkun && akun.roles.length === 0}
+        >
+            <Isian label="NIP (opsional)" value={isi.nip} onChange={(e) => setIsi({ ...isi, nip: e.target.value })} placeholder="Kosongkan bila belum ada" />
+            <Isian label="Nama Lengkap" wajib value={isi.nama_lengkap} onChange={(e) => setIsi({ ...isi, nama_lengkap: e.target.value })} placeholder="Nama lengkap sesuai SK" />
+            <Isian label="Email" type="email" value={isi.email} onChange={(e) => setIsi({ ...isi, email: e.target.value })} placeholder="email@guru.sch.id" />
+            <Isian label="No. Telepon" value={isi.no_telepon} onChange={(e) => setIsi({ ...isi, no_telepon: e.target.value })} placeholder="08xx-xxxx-xxxx" />
+            <p className="text-xs text-gray-500 -mt-2">Mata pelajaran guru diatur di menu Mata Pelajaran.</p>
+
+            <div className="border-t pt-5 space-y-4">
+                {punyaAkun ? (
+                    <div>
+                        <p className="text-sm font-semibold text-gray-700">Akun Login</p>
+                        <p className="text-xs text-gray-500 mt-0.5">Hak akses bisa diubah kapan saja di sini, tanpa membuat akun baru. Username tidak bisa diganti.</p>
+                    </div>
+                ) : (
+                    <label className="flex items-start gap-2.5 cursor-pointer">
                         <input
-                            id={`${idPrefix}-${r.id}`}
                             type="checkbox"
-                            checked={terpilih.includes(r.id)}
-                            onChange={(e) => ubah(r.id, e.target.checked)}
+                            checked={akun.buat}
+                            onChange={(e) => setAkun({ ...akun, buat: e.target.checked })}
+                            className="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600"
                         />
-                        {r.label}
-                        {terpilih[0] === r.id && (
-                            <span className="ml-auto text-[10px] font-semibold text-blue-700">utama</span>
-                        )}
+                        <span>
+                            <span className="block text-sm font-semibold text-gray-700">Buatkan akun login</span>
+                            <span className="block text-xs text-gray-500 mt-0.5">
+                                {awal
+                                    ? 'Guru ini belum punya akun. Centang untuk membuatkannya sekarang.'
+                                    : 'Guru langsung bisa masuk ke sistem. Password di bawah bersifat sementara dan wajib diganti saat login pertama.'}
+                            </span>
+                        </span>
                     </label>
-                ))}
+                )}
+
+                {isiAkun && (
+                    <>
+                        <Isian
+                            label="Username"
+                            value={akun.username}
+                            onChange={(e) => setAkun({ ...akun, username: e.target.value })}
+                            placeholder="contoh: budi.santoso"
+                            disabled={punyaAkun !== null}
+                            required={punyaAkun === null}
+                        />
+                        <Isian
+                            label={punyaAkun ? 'Reset Password (kosongkan bila tidak diganti)' : 'Password Sementara'}
+                            type="password"
+                            value={akun.password}
+                            onChange={(e) => setAkun({ ...akun, password: e.target.value })}
+                            placeholder="Minimal 8 karakter"
+                            minLength={8}
+                            required={punyaAkun === null}
+                        />
+                        <fieldset className="space-y-1">
+                            <legend className="block text-sm font-semibold text-gray-700">Hak Akses</legend>
+                            <p className="text-xs text-gray-500 mb-2">Menentukan menu apa saja yang terlihat setelah guru masuk. Boleh dipilih lebih dari satu.</p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                {peran.map((p) => (
+                                    <label key={p.nama} className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm cursor-pointer hover:bg-gray-50">
+                                        <input
+                                            type="checkbox"
+                                            checked={akun.roles.includes(p.nama)}
+                                            onChange={(e) => gantiPeran(p.nama, e.target.checked)}
+                                            className="h-4 w-4 rounded border-gray-300 text-blue-600"
+                                        />
+                                        <span className="text-gray-700">{p.label}</span>
+                                    </label>
+                                ))}
+                            </div>
+                            {akun.roles.length === 0 && <p className="text-xs text-red-600 pt-1">Pilih minimal satu hak akses.</p>}
+                        </fieldset>
+                    </>
+                )}
             </div>
-        </fieldset>
+        </PanelSamping>
     );
 }
 
-interface Props {
-    guru: GuruItem[];
-    akunPerGuru: Record<string, AkunGuruItem[]>;
-    roles: RoleOption[];
-}
+export default function GuruIndex() {
+    const { data, memuat, muatUlang } = useDaftarTu(tuApi.daftarGuru, 'Gagal memuat data guru');
+    const [peran, setPeran] = useState<Peran[]>([]);
+    const [dialog, setDialog] = useState<{ awal: GuruTu | null } | null>(null);
+    const [hapus, setHapus] = useState<GuruTu | null>(null);
+    const [menghapus, setMenghapus] = useState(false);
+    const [mengimpor, setMengimpor] = useState(false);
+    const [cari, setCari] = useState('');
 
-export default function GuruIndex({ guru, akunPerGuru, roles }: Props) {
-    const { flash } = usePage<SharedProps>().props;
-    const [searchQuery, setSearchQuery] = useState('');
-    const [isDialogOpen, setIsDialogOpen] = useState(false);
-    const [selected, setSelected] = useState<GuruItem | null>(null);
-    const [akunTarget, setAkunTarget] = useState<GuruItem | null>(null);
-    const [peranTarget, setPeranTarget] = useState<AkunGuruItem | null>(null);
-    const [toDelete, setToDelete] = useState<GuruItem | null>(null);
+    useEffect(() => {
+        tuApi.daftarPeran().then(
+            (r) => setPeran(r.data),
+            () => undefined,
+        );
+    }, []);
 
-    const { data, setData, post, put, processing, reset } = useForm({
-        nip: '',
-        nama_lengkap: '',
-        email: '',
-        no_telepon: '',
-        jabatan: '',
-    });
+    const q = cari.trim().toLowerCase();
+    const tampil = data.filter((g) => cocok(q, g.nama_lengkap, g.nip, g.email, g.mapel.join(' ')));
+    const pg = usePagination(tampil);
 
-    const akunForm = useForm({
-        username: '',
-        role_ids: roles[0] ? [roles[0].id] : ([] as string[]),
-        password: '',
-    });
-
-    const peranForm = useForm({ role_ids: [] as string[] });
-
-    const openPeran = (akun: AkunGuruItem) => {
-        setPeranTarget(akun);
-        peranForm.setData('role_ids', peranAkun(akun).map((r) => r.id));
-    };
-
-    const submitPeran = (e: React.FormEvent<HTMLFormElement>, akun: AkunGuruItem) => {
-        e.preventDefault();
-        peranForm.put(`/academic/guru/akun/${akun.id}/peran`, {
-            onSuccess: () => {
-                setPeranTarget(null);
-                toast.success('Peran akun diperbarui');
-            },
-        });
-    };
-
-    const filtered = guru.filter((item) =>
-        `${item.nip ?? ''} ${item.nama_lengkap} ${item.jabatan ?? ''}`
-            .toLowerCase()
-            .includes(searchQuery.trim().toLowerCase()),
-    );
-
-    const openTambah = () => {
-        setSelected(null);
-        reset();
-        setIsDialogOpen(true);
-    };
-
-    const openEdit = (item: GuruItem) => {
-        setSelected(item);
-        setData({
-            nip: item.nip ?? '',
-            nama_lengkap: item.nama_lengkap,
-            email: item.email ?? '',
-            no_telepon: item.no_telepon ?? '',
-            jabatan: item.jabatan ?? '',
-        });
-        setIsDialogOpen(true);
-    };
-
-    const submitForm = (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        if (selected) {
-            put(`/academic/guru/${selected.id}`, {
-                onSuccess: () => {
-                    setIsDialogOpen(false);
-                    toast.success('Data guru diperbarui');
-                },
-            });
-            return;
+    const konfirmasiHapus = async (g: GuruTu) => {
+        setMenghapus(true);
+        const ok = await jalankan(() => tuApi.hapusGuru(g.id), `Guru ${g.nama_lengkap} berhasil dihapus!`, 'Gagal menghapus guru.');
+        setMenghapus(false);
+        if (ok) {
+            setHapus(null);
+            await muatUlang();
         }
-        post('/academic/guru', {
-            onSuccess: () => {
-                setIsDialogOpen(false);
-                reset();
-                toast.success('Data guru ditambahkan');
-            },
-        });
     };
 
-    const submitAkun = (e: React.FormEvent<HTMLFormElement>, target: GuruItem) => {
-        e.preventDefault();
-        akunForm.post(`/academic/guru/${target.id}/akun`, {
-            onSuccess: () => {
-                setAkunTarget(null);
-                akunForm.reset();
-                toast.success('Akun login dibuat');
-            },
+    const impor = async (file: File) => {
+        setMengimpor(true);
+        const berhasil = await imporExcel(file, 'guru', async (row) => {
+            const nama = pickField(row, ['Nama Lengkap', 'nama lengkap', 'nama_lengkap', 'nama']);
+            if (!nama) throw new GagalBaris('Nama Lengkap wajib diisi');
+            await tuApi.buatGuru({
+                nip: pickField(row, ['NIP', 'nip']) || null,
+                nama_lengkap: nama,
+                email: pickField(row, ['Email', 'email']) || null,
+                no_telepon: pickField(row, ['No Telepon', 'no telepon', 'no_telepon', 'telepon', 'hp']) || null,
+            });
         });
-    };
-
-    const hapus = (item: GuruItem) => {
-        router.delete(`/academic/guru/${item.id}`, {
-            onSuccess: () => {
-                setToDelete(null);
-                toast.success('Data guru dihapus');
-            },
-        });
+        setMengimpor(false);
+        if (berhasil > 0) await muatUlang();
     };
 
     return (
         <AppLayout>
-            <Head title="Data Guru — SMKN 1 Sigumpar" />
+            <Head title="Data Guru" />
+            <div className="w-full">
+                <KepalaTu judul="Data Guru" subjudul="Kelola data seluruh guru di sekolah">
+                    <MenuAksi
+                        tambahLabel="Tambah Data"
+                        onTambah={() => setDialog({ awal: null })}
+                        exportDisabled={tampil.length === 0}
+                        onExport={() =>
+                            unduhExcel(
+                                tampil.map((g, i) => ({
+                                    No: i + 1,
+                                    NIP: g.nip ?? '-',
+                                    'Nama Lengkap': g.nama_lengkap,
+                                    'Hak Akses': g.akun ? g.akun.roles.map((r) => labelPeran(peran, r)).join(', ') : 'Belum punya akun',
+                                    'Mata Pelajaran': g.mapel.join('\n') || '-',
+                                    Email: g.email ?? '-',
+                                })),
+                                'Data Guru',
+                                'data-guru',
+                            )
+                        }
+                        importProps={{
+                            onFile: impor,
+                            loading: mengimpor,
+                            title: 'Import Excel Guru',
+                            hint: 'Unduh template, isi data guru sesuai kolom, lalu unggah file Excel. Akun login dibuat dari menu Edit.',
+                            onDownloadTemplate: () =>
+                                downloadExcelTemplate({
+                                    headers: ['NIP', 'Nama Lengkap', 'Email', 'No Telepon'],
+                                    sampleRows: [['198001012010011001', 'Contoh Nama Guru', 'guru@sekolah.sch.id', '081234567890']],
+                                    sheetName: 'Template Guru',
+                                    fileName: 'template-import-guru',
+                                }),
+                        }}
+                    />
+                </KepalaTu>
 
-            <div className="w-full space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div>
-                        <h1 className="text-xl font-bold text-gray-900">Data Guru</h1>
-                        <p className="text-sm text-gray-500">
-                            Kelola data guru dan pembuatan akun login per peran.
-                        </p>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={openTambah}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#1C5891] px-4 py-2 text-sm font-semibold text-white hover:bg-[#164A7C]"
-                    >
-                        <Plus size={16} />
-                        Tambah Guru
-                    </button>
-                </div>
+                <CariTu nilai={cari} onUbah={setCari} placeholder="Cari nama guru, NIP, email, atau mata pelajaran..." />
 
-                {(flash.sukses ?? flash.error) && (
-                    <div
-                        role="status"
-                        className={`rounded-lg border px-4 py-3 text-sm ${
-                            flash.error
-                                ? 'border-red-200 bg-red-50 text-red-700'
-                                : 'border-green-200 bg-green-50 text-green-700'
-                        }`}
-                    >
-                        {flash.error ?? flash.sukses}
-                    </div>
-                )}
-
-                <ImportMasterBar entitas="guru" />
-
-                <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                    <div className="p-4 border-b border-gray-100 flex items-center justify-between gap-3">
-                        <div className="relative w-full max-w-xs">
-                            <Search
-                                size={15}
-                                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                            />
-                            <input
-                                type="search"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Cari guru..."
-                                aria-label="Cari guru"
-                                className="w-full rounded-lg border border-gray-200 pl-9 pr-3 py-2 text-sm"
-                            />
-                        </div>
-                        <span className="text-xs font-medium text-gray-500">
-                            Total: {filtered.length}
-                        </span>
-                    </div>
-
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
-                            <thead className="bg-gray-50 text-xs uppercase text-gray-500 border-b border-gray-100">
-                                <tr>
-                                    <th className="px-4 py-3">NIP</th>
-                                    <th className="px-4 py-3">Nama Lengkap</th>
-                                    <th className="px-4 py-3">Jabatan</th>
-                                    <th className="px-4 py-3">Akun</th>
-                                    <th className="px-4 py-3 text-right">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-100">
-                                {filtered.length > 0 ? (
-                                    filtered.map((item) => {
-                                        const akunList = akunPerGuru[item.id] ?? [];
-                                        return (
-                                            <tr key={item.id} className="hover:bg-gray-50">
-                                                <td className="px-4 py-3 font-mono text-xs text-gray-600">
-                                                    {item.nip ?? '-'}
-                                                </td>
-                                                <td className="px-4 py-3 font-semibold text-gray-900">
-                                                    {item.nama_lengkap}
-                                                </td>
-                                                <td className="px-4 py-3 text-gray-600">
-                                                    {item.jabatan ?? '-'}
-                                                </td>
-                                                <td className="px-4 py-3">
-                                                    <div className="flex flex-wrap gap-1">
-                                                        {akunList.length > 0 ? (
-                                                            akunList.map((a) => (
-                                                                <button
-                                                                    type="button"
-                                                                    key={a.id}
-                                                                    onClick={() => openPeran(a)}
-                                                                    aria-label={`Ubah peran ${a.username}`}
-                                                                    title="Klik untuk mengubah peran"
-                                                                    className="cursor-pointer rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
-                                                                >
-                                                                    {a.username} (
-                                                                    {peranAkun(a)
-                                                                        .map((r) => r.label)
-                                                                        .join(', ')}
-                                                                    )
-                                                                </button>
-                                                            ))
-                                                        ) : (
-                                                            <span className="text-xs text-gray-400">
-                                                                Belum ada akun
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                                <td className="px-4 py-3 text-right">
-                                                    <div className="inline-flex items-center gap-2">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setAkunTarget(item)}
-                                                            aria-label={`Buat akun ${item.nama_lengkap}`}
-                                                            className="rounded-lg border border-blue-200 bg-blue-50 p-1.5 text-blue-700 hover:bg-blue-100"
-                                                        >
-                                                            <KeyRound size={14} />
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => openEdit(item)}
-                                                            aria-label={`Ubah ${item.nama_lengkap}`}
-                                                            className="rounded-lg border border-gray-200 p-1.5 text-gray-600 hover:bg-gray-100"
-                                                        >
-                                                            <Pencil size={14} />
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setToDelete(item)}
-                                                            aria-label={`Hapus ${item.nama_lengkap}`}
-                                                            className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
-                                                        >
-                                                            <Trash2 size={14} />
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })
-                                ) : (
-                                    <tr>
-                                        <td
-                                            colSpan={5}
-                                            className="px-4 py-10 text-center text-gray-400"
-                                        >
-                                            Belum ada data guru.
+                <div className="bg-white rounded-lg shadow overflow-x-auto border border-gray-200">
+                    <table className="w-full text-left border-collapse min-w-[860px]">
+                        <thead className="bg-gray-50 text-gray-500 uppercase text-xs font-semibold">
+                            <tr>
+                                <th className={kelasSel}>NIP</th>
+                                <th className={kelasSel}>Nama Lengkap</th>
+                                <th className={kelasSel}>Hak Akses</th>
+                                <th className={kelasSel}>Mata Pelajaran</th>
+                                <th className={kelasSel}>Email</th>
+                                <th className={`${kelasSel} text-center w-20`}>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                            {memuat ? (
+                                <BarisMemuatTu kolom={6} label="Memuat data guru..." />
+                            ) : tampil.length === 0 ? (
+                                <BarisKosongTu kolom={6}>
+                                    <div className="flex flex-col items-center gap-2">
+                                        <span className="text-4xl">👨‍🏫</span>
+                                        <p className="font-medium">{cari ? 'Tidak ada guru yang cocok' : 'Belum ada data guru'}</p>
+                                    </div>
+                                </BarisKosongTu>
+                            ) : (
+                                pg.items.map((g) => (
+                                    <tr key={g.id} className="hover:bg-gray-50 transition-colors">
+                                        <td className={`${kelasSel} font-mono text-sm text-gray-600`}>{g.nip ?? '-'}</td>
+                                        <td className={kelasSel}>
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-9 h-9 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                                    <span className="text-blue-700 text-sm font-bold">{g.nama_lengkap.charAt(0).toUpperCase()}</span>
+                                                </div>
+                                                <span className="font-medium text-gray-800">{g.nama_lengkap}</span>
+                                            </div>
+                                        </td>
+                                        <td className={kelasSel}>
+                                            {g.akun ? (
+                                                <div className="flex flex-wrap gap-1">
+                                                    {g.akun.roles.map((r) => (
+                                                        <span key={r} className={`px-2.5 py-1 rounded-full text-xs font-bold ${WARNA_PERAN[r] ?? 'bg-gray-100 text-gray-600'}`}>
+                                                            {labelPeran(peran, r)}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <span className="text-xs text-gray-400">Belum punya akun</span>
+                                            )}
+                                        </td>
+                                        <td className={`${kelasSel} text-sm text-gray-600`}>
+                                            {g.mapel.length ? (
+                                                <ul className="space-y-1">
+                                                    {g.mapel.map((m) => (
+                                                        <li key={m} className="leading-snug">
+                                                            {m}
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            ) : (
+                                                <span className="text-gray-400">-</span>
+                                            )}
+                                        </td>
+                                        <td className={`${kelasSel} text-sm text-gray-600`}>{g.email ?? '-'}</td>
+                                        <td className={`${kelasSel} text-center`}>
+                                            <MenuBaris
+                                                label={g.nama_lengkap}
+                                                items={[
+                                                    { label: 'Edit', warna: 'biru', onKlik: () => setDialog({ awal: g }) },
+                                                    { label: 'Hapus', warna: 'merah', onKlik: () => setHapus(g) },
+                                                ]}
+                                            />
                                         </td>
                                     </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                    <PaginasiTu pagination={pg} label={`guru (dari ${data.length} total)`} />
                 </div>
             </div>
 
-            {isDialogOpen && (
-                <Modal
-                    title={selected ? 'Ubah Guru' : 'Tambah Guru'}
-                    onClose={() => setIsDialogOpen(false)}
-                    footer={
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => setIsDialogOpen(false)}
-                                className="cursor-pointer rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
-                            >
-                                Batal
-                            </button>
-                            <button
-                                type="submit"
-                                form="form-guru"
-                                disabled={processing}
-                                className="cursor-pointer rounded-lg bg-[#1C5891] px-4 py-2 text-sm font-semibold text-white hover:bg-[#164A7C]"
-                            >
-                                Simpan
-                            </button>
-                        </>
-                    }
+            {dialog && <DialogGuru awal={dialog.awal} peran={peran} onTutup={() => setDialog(null)} onBerhasil={() => void muatUlang()} />}
+            {hapus && (
+                <PanelHapus
+                    judul="Hapus Data Guru"
+                    keterangan="Tindakan ini bersifat permanen."
+                    konfirmasi={hapus.nama_lengkap}
+                    labelKonfirmasi={`Ketik ulang ${hapus.nama_lengkap} untuk konfirmasi`}
+                    onTutup={() => setHapus(null)}
+                    onHapus={() => void konfirmasiHapus(hapus)}
+                    menghapus={menghapus}
                 >
-                    <form id="form-guru" onSubmit={submitForm} className="space-y-4">
-                        <div>
-                            <label
-                                htmlFor="guru_nip"
-                                className="mb-1 block text-xs font-semibold text-gray-600"
-                            >
-                                NIP
-                            </label>
-                            <input
-                                id="guru_nip"
-                                value={data.nip}
-                                onChange={(e) => setData('nip', e.target.value)}
-                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                            />
-                        </div>
-                        <div>
-                            <label
-                                htmlFor="guru_nama"
-                                className="mb-1 block text-xs font-semibold text-gray-600"
-                            >
-                                Nama Lengkap
-                            </label>
-                            <input
-                                id="guru_nama"
-                                value={data.nama_lengkap}
-                                onChange={(e) => setData('nama_lengkap', e.target.value)}
-                                required
-                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                            />
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                            <div>
-                                <label
-                                    htmlFor="guru_email"
-                                    className="mb-1 block text-xs font-semibold text-gray-600"
-                                >
-                                    Email
-                                </label>
-                                <input
-                                    id="guru_email"
-                                    type="email"
-                                    value={data.email}
-                                    onChange={(e) => setData('email', e.target.value)}
-                                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                                />
-                            </div>
-                            <div>
-                                <label
-                                    htmlFor="guru_telp"
-                                    className="mb-1 block text-xs font-semibold text-gray-600"
-                                >
-                                    No. Telepon
-                                </label>
-                                <input
-                                    id="guru_telp"
-                                    value={data.no_telepon}
-                                    onChange={(e) => setData('no_telepon', e.target.value)}
-                                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                                />
-                            </div>
-                        </div>
-                        <div>
-                            <label
-                                htmlFor="guru_jabatan"
-                                className="mb-1 block text-xs font-semibold text-gray-600"
-                            >
-                                Jabatan
-                            </label>
-                            <input
-                                id="guru_jabatan"
-                                value={data.jabatan}
-                                onChange={(e) => setData('jabatan', e.target.value)}
-                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                            />
-                        </div>
-                    </form>
-                </Modal>
-            )}
-
-            {akunTarget && (
-                <Modal
-                    title={`Buat Akun — ${akunTarget.nama_lengkap}`}
-                    onClose={() => setAkunTarget(null)}
-                    closeLabel="Tutup modal akun"
-                    footer={
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => setAkunTarget(null)}
-                                className="cursor-pointer rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
-                            >
-                                Batal
-                            </button>
-                            <button
-                                type="submit"
-                                form="form-guru-akun"
-                                disabled={akunForm.processing || akunForm.data.role_ids.length === 0}
-                                className="cursor-pointer rounded-lg bg-[#1C5891] px-4 py-2 text-sm font-semibold text-white hover:bg-[#164A7C]"
-                            >
-                                Buat Akun
-                            </button>
-                        </>
-                    }
-                >
-                    <form id="form-guru-akun" onSubmit={(e) => submitAkun(e, akunTarget)} className="space-y-4">
-                        <div>
-                            <label
-                                htmlFor="akun_username"
-                                className="mb-1 block text-xs font-semibold text-gray-600"
-                            >
-                                Username
-                            </label>
-                            <input
-                                id="akun_username"
-                                value={akunForm.data.username}
-                                onChange={(e) => akunForm.setData('username', e.target.value)}
-                                required
-                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                            />
-                        </div>
-                        <PilihPeran
-                            idPrefix="akun-peran"
-                            roles={roles}
-                            terpilih={akunForm.data.role_ids}
-                            onChange={(ids) => akunForm.setData('role_ids', ids)}
-                        />
-                        <div>
-                            <label
-                                htmlFor="akun_password"
-                                className="mb-1 block text-xs font-semibold text-gray-600"
-                            >
-                                Password Awal (min. 8 karakter)
-                            </label>
-                            <input
-                                id="akun_password"
-                                type="password"
-                                value={akunForm.data.password}
-                                onChange={(e) => akunForm.setData('password', e.target.value)}
-                                required
-                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                            />
-                        </div>
-                    </form>
-                </Modal>
-            )}
-
-            {peranTarget && (
-                <Modal
-                    title={`Ubah Peran — ${peranTarget.username}`}
-                    onClose={() => setPeranTarget(null)}
-                    closeLabel="Tutup modal peran"
-                    footer={
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => setPeranTarget(null)}
-                                className="cursor-pointer rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
-                            >
-                                Batal
-                            </button>
-                            <button
-                                type="submit"
-                                form="form-guru-peran"
-                                disabled={peranForm.processing || peranForm.data.role_ids.length === 0}
-                                className="cursor-pointer rounded-lg bg-[#1C5891] px-4 py-2 text-sm font-semibold text-white hover:bg-[#164A7C] disabled:opacity-50"
-                            >
-                                Simpan Peran
-                            </button>
-                        </>
-                    }
-                >
-                    <form id="form-guru-peran" onSubmit={(e) => submitPeran(e, peranTarget)} className="space-y-4">
-                        <PilihPeran
-                            idPrefix="ubah-peran"
-                            roles={roles}
-                            terpilih={peranForm.data.role_ids}
-                            onChange={(ids) => peranForm.setData('role_ids', ids)}
-                        />
-                        <p className="text-xs text-gray-500">
-                            Peran yang dicentang pertama menjadi peran utama. Akun akan melihat semua menu dari peran
-                            yang dicentang.
-                        </p>
-                    </form>
-                </Modal>
-            )}
-
-            {toDelete && (
-                <Modal
-                    title="Hapus Guru"
-                    onClose={() => setToDelete(null)}
-                    variant="danger"
-                    maxWidth="sm"
-                    footer={
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => setToDelete(null)}
-                                className="cursor-pointer rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
-                            >
-                                Batal
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => hapus(toDelete)}
-                                className="cursor-pointer rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
-                            >
-                                Hapus
-                            </button>
-                        </>
-                    }
-                >
-                    <p className="text-sm text-gray-600">
-                        Yakin ingin menghapus{' '}
-                        <span className="font-semibold">{toDelete.nama_lengkap}</span>?
-                    </p>
-                </Modal>
+                    <p className="font-bold text-red-800 mb-2">Peringatan!</p>
+                    <p>Guru yang masih punya akun login, mengajar mapel, atau tercatat di jadwal tidak bisa dihapus.</p>
+                    <p className="mt-2 font-bold text-red-900">• {hapus.nama_lengkap}</p>
+                    <p className="italic">NIP: {hapus.nip ?? '-'}</p>
+                </PanelHapus>
             )}
         </AppLayout>
     );

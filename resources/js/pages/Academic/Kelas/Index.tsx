@@ -1,351 +1,245 @@
-import { useState } from 'react';
-import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { useEffect, useState } from 'react';
+import { Head } from '@inertiajs/react';
 
-import ImportMasterBar from '@/components/ImportMasterBar';
-import Modal from '@/components/Modal';
+import { unduhExcel } from '@/features/bersama/excel';
+import { downloadExcelTemplate, findByNormalizedName, pickField } from '@/features/bersama/importExcel';
+import PilihTahunAjaran from '@/features/bersama/PilihTahunAjaran';
+import useTahunAjaran from '@/features/bersama/useTahunAjaran';
+import MenuAksi from '@/features/input-nilai/MenuAksi';
+import { type IsianKelas, type KelasTu, type OpsiGuru, tuApi } from '@/features/tu/api';
+import { GagalBaris, imporExcel } from '@/features/tu/impor';
+import {
+    BarisKosongTu,
+    BarisMemuatTu,
+    CariTu,
+    cocok,
+    Isian,
+    KepalaTu,
+    kelasKepalaTabel,
+    kelasSel,
+    MenuBaris,
+    PaginasiTu,
+    PanelHapus,
+    PanelSamping,
+    Pilihan,
+} from '@/features/tu/Komponen';
+import useDaftarTu, { ambilData, jalankan } from '@/features/tu/useDaftarTu';
+import usePagination from '@/hooks/usePagination';
 import AppLayout from '@/layouts/AppLayout';
-import type { SharedProps } from '@/types';
 
-export interface KelasItem {
-    id: string;
-    nama_kelas: string;
-    tingkat: string;
-    jurusan: string | null;
-    rombel_id: string | null;
-    wali_kelas_guru_id: string | null;
-    wali_kelas_nama: string | null;
+interface DialogProps {
+    awal: KelasTu | null;
+    tahunAktif: string;
+    onTutup: () => void;
+    onBerhasil: () => void;
 }
 
-export interface GuruOption {
-    id: string;
-    nama_lengkap: string;
-    nip: string | null;
-}
-
-interface Props {
-    kelas: KelasItem[];
-    guru: GuruOption[];
-    tahunAktif: { id: string; label: string } | null;
-}
-
-export default function KelasIndex({ kelas, guru, tahunAktif }: Props) {
-    const { flash } = usePage<SharedProps>().props;
-    const [searchQuery, setSearchQuery] = useState('');
-    const [isDialogOpen, setIsDialogOpen] = useState(false);
-    const [selected, setSelected] = useState<KelasItem | null>(null);
-    const [toDelete, setToDelete] = useState<KelasItem | null>(null);
-
-    const { data, setData, post, put, processing, reset } = useForm({
-        nama_kelas: '',
-        tingkat: 'X',
-        jurusan: '',
-        wali_kelas_guru_id: '',
+function DialogKelas({ awal, tahunAktif, onTutup, onBerhasil }: DialogProps) {
+    const [isi, setIsi] = useState<IsianKelas>({
+        nama_kelas: awal?.nama_kelas ?? '',
+        tingkat: awal?.tingkat ?? '',
+        wali_kelas_id: awal?.wali_kelas_id ?? null,
     });
+    // null = daftar wali kelas belum selesai dimuat
+    const [wali, setWali] = useState<OpsiGuru[] | null>(null);
+    const [menyimpan, setMenyimpan] = useState(false);
 
-    const filtered = kelas.filter((item) =>
-        `${item.nama_kelas} ${item.tingkat} ${item.jurusan ?? ''}`
-            .toLowerCase()
-            .includes(searchQuery.trim().toLowerCase()),
-    );
+    useEffect(() => {
+        tuApi
+            .opsiGuru('wali-kelas')
+            .then((r) => setWali(r.data))
+            .catch(() => setWali([]));
+    }, []);
 
-    const openTambah = () => {
-        setSelected(null);
-        reset();
-        setIsDialogOpen(true);
-    };
-
-    const openEdit = (item: KelasItem) => {
-        setSelected(item);
-        setData({
-            nama_kelas: item.nama_kelas,
-            tingkat: item.tingkat,
-            jurusan: item.jurusan ?? '',
-            wali_kelas_guru_id: item.wali_kelas_guru_id ?? '',
-        });
-        setIsDialogOpen(true);
-    };
-
-    const submitForm = (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        if (selected) {
-            put(`/academic/kelas/${selected.id}`, {
-                onSuccess: () => {
-                    setIsDialogOpen(false);
-                    toast.success('Data kelas diperbarui');
-                },
-            });
-            return;
+    const simpan = async () => {
+        setMenyimpan(true);
+        const ok = await jalankan(() => (awal ? tuApi.ubahKelas(awal.id, isi) : tuApi.buatKelas(isi)), 'Data kelas berhasil disimpan!', 'Gagal menyimpan data kelas.');
+        setMenyimpan(false);
+        if (ok) {
+            onBerhasil();
+            onTutup();
         }
-        post('/academic/kelas', {
-            onSuccess: () => {
-                setIsDialogOpen(false);
-                reset();
-                toast.success('Data kelas ditambahkan');
-            },
-        });
     };
 
-    const hapus = (item: KelasItem) => {
-        router.delete(`/academic/kelas/${item.id}`, {
-            onSuccess: () => {
-                setToDelete(null);
-                toast.success('Data kelas dihapus');
-            },
+    const daftarWali = wali ?? [];
+    // Wali saat ini tetap tampil walau akunnya tidak lagi berperan wali kelas.
+    const waliLama = awal?.wali_kelas_id && !daftarWali.some((g) => g.id === awal.wali_kelas_id) ? awal : null;
+
+    return (
+        <PanelSamping
+            judul={awal ? 'Edit Kelas' : 'Tambah Kelas'}
+            subjudul={
+                <>
+                    <p>Silakan isi data kelas pada form di bawah ini.</p>
+                    {tahunAktif && (
+                        <p className="text-xs text-blue-600 mt-1">
+                            Wali kelas akan diterapkan untuk tahun ajaran <strong>{tahunAktif}</strong> (aktif).
+                        </p>
+                    )}
+                </>
+            }
+            onTutup={onTutup}
+            onSimpan={() => void simpan()}
+            menyimpan={menyimpan}
+        >
+            <Isian label="Nama Kelas" wajib value={isi.nama_kelas} onChange={(e) => setIsi({ ...isi, nama_kelas: e.target.value })} placeholder="Contoh: X RPL 1" />
+            <Pilihan label="Tingkat" wajib nilai={isi.tingkat} onUbah={(v) => setIsi({ ...isi, tingkat: v })}>
+                <option value="" disabled>
+                    Pilih tingkat
+                </option>
+                <option value="X">Kelas X</option>
+                <option value="XI">Kelas XI</option>
+                <option value="XII">Kelas XII</option>
+            </Pilihan>
+            <div>
+                <Pilihan label="Wali Kelas" nilai={isi.wali_kelas_id ?? ''} onUbah={(v) => setIsi({ ...isi, wali_kelas_id: v || null })} disabled={wali === null}>
+                    <option value="">{wali === null ? 'Memuat wali kelas...' : 'Pilih wali kelas'}</option>
+                    {waliLama && <option value={waliLama.wali_kelas_id!}>{waliLama.wali_kelas_nama}</option>}
+                    {daftarWali.map((g) => (
+                        <option key={g.id} value={g.id}>
+                            {g.nama_lengkap}
+                        </option>
+                    ))}
+                </Pilihan>
+                {wali !== null && wali.length === 0 && <p className="text-xs text-red-500 mt-1">Belum ada pengguna dengan hak akses wali kelas.</p>}
+            </div>
+        </PanelSamping>
+    );
+}
+
+export default function KelasIndex() {
+    const ta = useTahunAjaran();
+    const { data, memuat, muatUlang } = useDaftarTu(() => tuApi.daftarKelas(ta.tahunAjaranId), 'Gagal memuat data kelas', ta.tahunAjaranId, ta.siap);
+    const [dialog, setDialog] = useState<{ awal: KelasTu | null } | null>(null);
+    const [hapus, setHapus] = useState<KelasTu | null>(null);
+    const [menghapus, setMenghapus] = useState(false);
+    const [mengimpor, setMengimpor] = useState(false);
+    const [cari, setCari] = useState('');
+    const tahunAktif = ta.daftar.find((t) => t.is_active)?.label ?? '';
+
+    const q = cari.trim().toLowerCase();
+    const tampil = data.filter((k) => cocok(q, k.nama_kelas, k.tingkat, k.wali_kelas_nama));
+    const pg = usePagination(tampil);
+
+    const konfirmasiHapus = async (k: KelasTu) => {
+        setMenghapus(true);
+        const ok = await jalankan(() => tuApi.hapusKelas(k.id), `Kelas ${k.nama_kelas} berhasil dihapus!`, 'Gagal menghapus kelas.');
+        setMenghapus(false);
+        if (ok) {
+            setHapus(null);
+            await muatUlang();
+        }
+    };
+
+    const impor = async (file: File) => {
+        setMengimpor(true);
+        const wali = await ambilData(tuApi.opsiGuru('wali-kelas'));
+        const berhasil = await imporExcel(file, 'kelas', async (row) => {
+            const nama = pickField(row, ['Nama Kelas', 'nama kelas', 'nama_kelas', 'kelas']);
+            if (!nama) throw new GagalBaris('Nama Kelas wajib diisi');
+            const namaWali = pickField(row, ['Wali Kelas', 'wali kelas', 'wali_kelas', 'wali']);
+            const guru = namaWali ? findByNormalizedName(wali, namaWali, [(g) => g.nama_lengkap, (g) => g.nip]) : null;
+            if (namaWali && !guru) throw new GagalBaris(`Wali Kelas "${namaWali}" tidak ditemukan`);
+            await tuApi.buatKelas({ nama_kelas: nama, tingkat: pickField(row, ['Tingkat', 'tingkat']), wali_kelas_id: guru?.id ?? null });
         });
+        setMengimpor(false);
+        if (berhasil > 0) await muatUlang();
     };
 
     return (
         <AppLayout>
-            <Head title="Data Kelas — SMKN 1 Sigumpar" />
+            <Head title="Manajemen Kelas" />
+            <div className="w-full">
+                <KepalaTu judul="Manajemen Kelas">
+                    <PilihTahunAjaran nilai={ta.tahunAjaranId} onUbah={ta.setTahunAjaranId} daftar={ta.daftar} />
+                    <MenuAksi
+                        tambahLabel="Tambah Data"
+                        onTambah={() => setDialog({ awal: null })}
+                        exportDisabled={tampil.length === 0}
+                        onExport={() =>
+                            unduhExcel(
+                                tampil.map((k, i) => ({ No: i + 1, 'Nama Kelas': k.nama_kelas, Tingkat: k.tingkat, 'Wali Kelas': k.wali_kelas_nama ?? '-' })),
+                                'Data Kelas',
+                                'data-kelas',
+                            )
+                        }
+                        importProps={{
+                            onFile: impor,
+                            loading: mengimpor,
+                            title: 'Import Excel Kelas',
+                            hint: 'Unduh template, isi data kelas sesuai kolom, lalu unggah file Excel.',
+                            onDownloadTemplate: () =>
+                                downloadExcelTemplate({
+                                    headers: ['Nama Kelas', 'Tingkat', 'Wali Kelas'],
+                                    sampleRows: [['X TKJ 1', 'X', 'Contoh Nama Wali']],
+                                    sheetName: 'Template Kelas',
+                                    fileName: 'template-import-kelas',
+                                }),
+                        }}
+                    />
+                </KepalaTu>
 
-            <div className="w-full space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div>
-                        <h1 className="text-xl font-bold text-gray-900">Data Kelas &amp; Rombel</h1>
-                        <p className="text-sm text-gray-500">
-                            Tahun ajaran aktif: {tahunAktif?.label ?? 'Belum ada'}
-                        </p>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={openTambah}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#1C5891] px-4 py-2 text-sm font-semibold text-white hover:bg-[#164A7C]"
-                    >
-                        <Plus size={16} />
-                        Tambah Kelas
-                    </button>
-                </div>
+                <CariTu nilai={cari} onUbah={setCari} placeholder="Cari kelas, tingkat, atau wali kelas..." />
 
-                {(flash.sukses ?? flash.error) && (
-                    <div
-                        role="status"
-                        className={`rounded-lg border px-4 py-3 text-sm ${
-                            flash.error
-                                ? 'border-red-200 bg-red-50 text-red-700'
-                                : 'border-green-200 bg-green-50 text-green-700'
-                        }`}
-                    >
-                        {flash.error ?? flash.sukses}
-                    </div>
-                )}
-
-                <ImportMasterBar entitas="kelas" />
-
-                <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                    <div className="p-4 border-b border-gray-100 flex items-center justify-between gap-3">
-                        <div className="relative w-full max-w-xs">
-                            <Search
-                                size={15}
-                                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                            />
-                            <input
-                                type="search"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Cari kelas..."
-                                aria-label="Cari kelas"
-                                className="w-full rounded-lg border border-gray-200 pl-9 pr-3 py-2 text-sm"
-                            />
-                        </div>
-                        <span className="text-xs font-medium text-gray-500">
-                            Total: {filtered.length}
-                        </span>
-                    </div>
-
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
-                            <thead className="bg-gray-50 text-xs uppercase text-gray-500 border-b border-gray-100">
-                                <tr>
-                                    <th className="px-4 py-3">Nama Kelas</th>
-                                    <th className="px-4 py-3">Tingkat</th>
-                                    <th className="px-4 py-3">Jurusan</th>
-                                    <th className="px-4 py-3">Wali Kelas</th>
-                                    <th className="px-4 py-3 text-right">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-100">
-                                {filtered.length > 0 ? (
-                                    filtered.map((item) => (
-                                        <tr key={item.id} className="hover:bg-gray-50">
-                                            <td className="px-4 py-3 font-semibold text-gray-900">
-                                                {item.nama_kelas}
-                                            </td>
-                                            <td className="px-4 py-3 text-gray-600">{item.tingkat}</td>
-                                            <td className="px-4 py-3 text-gray-600">
-                                                {item.jurusan ?? '-'}
-                                            </td>
-                                            <td className="px-4 py-3 text-gray-600">
-                                                {item.wali_kelas_nama ?? '-'}
-                                            </td>
-                                            <td className="px-4 py-3 text-right">
-                                                <div className="inline-flex items-center gap-2">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openEdit(item)}
-                                                        aria-label={`Ubah ${item.nama_kelas}`}
-                                                        className="rounded-lg border border-gray-200 p-1.5 text-gray-600 hover:bg-gray-100"
-                                                    >
-                                                        <Pencil size={14} />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setToDelete(item)}
-                                                        aria-label={`Hapus ${item.nama_kelas}`}
-                                                        className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
-                                                    >
-                                                        <Trash2 size={14} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                ) : (
-                                    <tr>
-                                        <td
-                                            colSpan={5}
-                                            className="px-4 py-10 text-center text-gray-400"
-                                        >
-                                            Belum ada data kelas.
+                <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
+                    <table className="w-full text-left border-collapse min-w-[640px]">
+                        <thead className={kelasKepalaTabel}>
+                            <tr>
+                                <th className={kelasSel}>Nama Kelas</th>
+                                <th className={kelasSel}>Tingkat</th>
+                                <th className={kelasSel}>Wali Kelas</th>
+                                <th className={`${kelasSel} text-center w-20`}>Tindakan</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-200">
+                            {memuat ? (
+                                <BarisMemuatTu kolom={4} label="Memuat data kelas..." />
+                            ) : tampil.length === 0 ? (
+                                <BarisKosongTu kolom={4}>
+                                    {cari ? (
+                                        'Tidak ada kelas yang cocok'
+                                    ) : (
+                                        <>
+                                            Belum ada data kelas. Klik <strong>Aksi → Tambah Data</strong> untuk menambahkan.
+                                        </>
+                                    )}
+                                </BarisKosongTu>
+                            ) : (
+                                pg.items.map((k) => (
+                                    <tr key={k.id} className="hover:bg-gray-50">
+                                        <td className={`${kelasSel} font-medium`}>{k.nama_kelas}</td>
+                                        <td className={kelasSel}>{k.tingkat}</td>
+                                        <td className={kelasSel}>{k.wali_kelas_nama ?? '-'}</td>
+                                        <td className={`${kelasSel} text-center`}>
+                                            <MenuBaris
+                                                label={k.nama_kelas}
+                                                items={[
+                                                    { label: 'Edit', warna: 'biru', onKlik: () => setDialog({ awal: k }) },
+                                                    { label: 'Hapus', warna: 'merah', onKlik: () => setHapus(k) },
+                                                ]}
+                                            />
                                         </td>
                                     </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                    <PaginasiTu pagination={pg} label="kelas" />
                 </div>
             </div>
 
-            {isDialogOpen && (
-                <Modal
-                    title={selected ? 'Ubah Kelas' : 'Tambah Kelas'}
-                    onClose={() => setIsDialogOpen(false)}
-                    footer={
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => setIsDialogOpen(false)}
-                                className="cursor-pointer rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
-                            >
-                                Batal
-                            </button>
-                            <button
-                                type="submit"
-                                form="form-kelas"
-                                disabled={processing}
-                                className="cursor-pointer rounded-lg bg-[#1C5891] px-4 py-2 text-sm font-semibold text-white hover:bg-[#164A7C]"
-                            >
-                                Simpan
-                            </button>
-                        </>
-                    }
+            {dialog && <DialogKelas awal={dialog.awal} tahunAktif={tahunAktif} onTutup={() => setDialog(null)} onBerhasil={() => void muatUlang()} />}
+            {hapus && (
+                <PanelHapus
+                    judul="Hapus Data Kelas"
+                    konfirmasi={hapus.nama_kelas}
+                    labelKonfirmasi="Ketik nama kelas untuk konfirmasi:"
+                    onTutup={() => setHapus(null)}
+                    onHapus={() => void konfirmasiHapus(hapus)}
+                    menghapus={menghapus}
                 >
-                    <form id="form-kelas" onSubmit={submitForm} className="space-y-4">
-                        <div>
-                            <label
-                                htmlFor="kelas_nama"
-                                className="mb-1 block text-xs font-semibold text-gray-600"
-                            >
-                                Nama Kelas
-                            </label>
-                            <input
-                                id="kelas_nama"
-                                value={data.nama_kelas}
-                                onChange={(e) => setData('nama_kelas', e.target.value)}
-                                required
-                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                            />
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                            <div>
-                                <label
-                                    htmlFor="kelas_tingkat"
-                                    className="mb-1 block text-xs font-semibold text-gray-600"
-                                >
-                                    Tingkat
-                                </label>
-                                <select
-                                    id="kelas_tingkat"
-                                    value={data.tingkat}
-                                    onChange={(e) => setData('tingkat', e.target.value)}
-                                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                                >
-                                    <option value="X">X</option>
-                                    <option value="XI">XI</option>
-                                    <option value="XII">XII</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label
-                                    htmlFor="kelas_jurusan"
-                                    className="mb-1 block text-xs font-semibold text-gray-600"
-                                >
-                                    Jurusan
-                                </label>
-                                <input
-                                    id="kelas_jurusan"
-                                    value={data.jurusan}
-                                    onChange={(e) => setData('jurusan', e.target.value)}
-                                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                                />
-                            </div>
-                        </div>
-                        <div>
-                            <label
-                                htmlFor="kelas_wali"
-                                className="mb-1 block text-xs font-semibold text-gray-600"
-                            >
-                                Wali Kelas
-                            </label>
-                            <select
-                                id="kelas_wali"
-                                value={data.wali_kelas_guru_id}
-                                onChange={(e) => setData('wali_kelas_guru_id', e.target.value)}
-                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                            >
-                                <option value="">— Belum ditentukan —</option>
-                                {guru.map((g) => (
-                                    <option key={g.id} value={g.id}>
-                                        {g.nama_lengkap}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    </form>
-                </Modal>
-            )}
-
-            {toDelete && (
-                <Modal
-                    title="Hapus Kelas"
-                    onClose={() => setToDelete(null)}
-                    variant="danger"
-                    maxWidth="sm"
-                    footer={
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => setToDelete(null)}
-                                className="cursor-pointer rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
-                            >
-                                Batal
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => hapus(toDelete)}
-                                className="cursor-pointer rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
-                            >
-                                Hapus
-                            </button>
-                        </>
-                    }
-                >
-                    <p className="text-sm text-gray-600">
-                        Yakin ingin menghapus kelas{' '}
-                        <span className="font-semibold">{toDelete.nama_kelas}</span>?
-                    </p>
-                </Modal>
+                    Menghapus kelas <strong>{hapus.nama_kelas}</strong> akan gagal jika kelas masih dipakai siswa atau mata pelajaran.
+                </PanelHapus>
             )}
         </AppLayout>
     );
