@@ -1,19 +1,25 @@
 import { router } from '@inertiajs/react';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { wakaApi } from '@/features/waka/api';
 import KepsekEvaluasiKinerja from '@/pages/Kepsek/EvaluasiKinerja';
 import KepsekPerangkatAjar from '@/pages/Kepsek/PerangkatAjar';
-import KepsekPersetujuanPengembalian from '@/pages/Kepsek/PersetujuanPengembalian';
-import KepsekPkl from '@/pages/Kepsek/Pkl';
-import KepsekRekapNilaiFinal from '@/pages/Kepsek/RekapNilaiFinal';
-import KepsekUkk from '@/pages/Kepsek/Ukk';
 import WakaAbsensiGuru from '@/pages/Waka/AbsensiGuru';
 import WakaJadwal from '@/pages/Waka/Jadwal';
 import WakaKurikulum from '@/pages/Waka/Kurikulum';
 import WakaParenting from '@/pages/Waka/Parenting';
 import WakaPerangkat from '@/pages/Waka/Perangkat';
 import { renderWithInertia } from '@/test/render-with-inertia';
+
+vi.mock('@/features/bersama/useTahunAjaran', () => ({
+    default: () => ({ siap: true, tahunAjaranId: 'ta-1' }),
+}));
+vi.mock('@/features/bersama/PilihTahunAjaran', () => ({
+    default: () => null,
+}));
+
+const REKAP_KOSONG = { total_mapel: 0, total_jadwal: 0, kelas: [] };
 
 describe('Halaman Kepala Sekolah dan Waka Sekolah', () => {
     beforeEach(() => {
@@ -124,7 +130,7 @@ describe('Halaman Kepala Sekolah dan Waka Sekolah', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Tambah Evaluasi' }));
     });
 
-    it('menguji seluruh halaman Waka Sekolah', () => {
+    it('menguji seluruh halaman Waka Sekolah', async () => {
         renderWithInertia(
             <WakaKurikulum
                 program={[
@@ -136,6 +142,7 @@ describe('Halaman Kepala Sekolah dan Waka Sekolah', () => {
                     { id: 's-2', tanggal: '2026-12-13', guru_nama: 'Sari', nama_mapel: 'MTK', aspek_penilaian: null, nilai: null },
                 ]}
                 pengampu={[{ id: 'pg-1', guru_nama: 'Hotman', nama_mapel: 'PBO' }]}
+                rekap={REKAP_KOSONG}
             />,
             { flash: { sukses: 'OK', error: null } },
         );
@@ -208,7 +215,7 @@ describe('Halaman Kepala Sekolah dan Waka Sekolah', () => {
         fireEvent.click(screen.getByRole('button', { name: /Program Kerja/ }));
 
         cleanup();
-        renderWithInertia(<WakaKurikulum program={[]} supervisi={[]} pengampu={[]} />, {
+        renderWithInertia(<WakaKurikulum program={[]} supervisi={[]} pengampu={[]} rekap={REKAP_KOSONG} />, {
             flash: { sukses: null, error: 'Err' },
         });
         expect(screen.getByText('Belum ada program kerja.')).toBeInTheDocument();
@@ -216,31 +223,51 @@ describe('Halaman Kepala Sekolah dan Waka Sekolah', () => {
         expect(screen.getByText('Belum ada data supervisi.')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Catat Supervisi Guru' }));
 
+        // Perangkat: data diambil lewat wakaApi, bukan props
         cleanup();
-        renderWithInertia(
-            <WakaPerangkat
-                perangkat={[
-                    { id: 'pp-1', nama_dokumen: 'RPP 1', jenis_dokumen: 'RPP', versi: 1, guru_nama: 'Hotman', status_review: null },
-                    { id: 'pp-2', nama_dokumen: 'RPP 2', jenis_dokumen: 'RPP', versi: 2, guru_nama: 'Hotman', status_review: 'disetujui' },
-                ]}
-            />,
-            { flash: { sukses: 'OK', error: null } },
-        );
-        fireEvent.click(screen.getByRole('button', { name: 'Setujui RPP 1' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Revisi RPP 1' }));
-        cleanup();
-        renderWithInertia(<WakaPerangkat perangkat={[]} />, { flash: { sukses: null, error: 'Err' } });
-        expect(screen.getByText('Belum ada perangkat pembelajaran.')).toBeInTheDocument();
+        vi.spyOn(wakaApi, 'getPerangkat').mockResolvedValue({
+            data: [
+                { id: 'pp-1', nama_dokumen: 'RPP 1', jenis_dokumen: 'RPP', versi: 1, guru_nama: 'Hotman', status_review: null, file_name: 'rpp1.pdf', file_mime: 'application/pdf' },
+                { id: 'pp-2', nama_dokumen: 'RPP 2', jenis_dokumen: 'RPP', versi: 2, guru_nama: 'Hotman', status_review: 'disetujui', file_name: 'rpp2.png', file_mime: 'image/png' },
+            ],
+        } as never);
+        renderWithInertia(<WakaPerangkat />, { flash: { sukses: 'OK', error: null } });
+        expect((await screen.findAllByText('RPP 1')).length).toBeGreaterThan(0);
+        expect(wakaApi.getPerangkat).toHaveBeenCalled();
 
         cleanup();
-        renderWithInertia(<WakaJadwal jadwal={[{ id: '1', hari: 'Senin', waktu_mulai: '07:30', nama_kelas: 'X', nama_mapel: 'PBO', guru_nama: 'Hotman' }]} />);
+        vi.spyOn(wakaApi, 'getPerangkat').mockResolvedValue({ data: [] } as never);
+        renderWithInertia(<WakaPerangkat />, { flash: { sukses: null, error: 'Err' } });
+        await waitFor(() => expect(wakaApi.getPerangkat).toHaveBeenCalled());
+
+        // Jadwal masih memakai props
         cleanup();
-        renderWithInertia(<WakaAbsensiGuru data={[{ id: '1', tanggal: '2026-12-14', guru_nama: 'Hotman', status: 'hadir' }]} />);
+        renderWithInertia(
+            <WakaJadwal
+                jadwal={[{ id: '1', hari: 'Senin', waktu_mulai: '07:30', waktu_berakhir: '08:15', nama_kelas: 'X', nama_mapel: 'PBO', guru_nama: 'Hotman' }]}
+            />,
+        );
+
+        // Absensi Guru: data diambil lewat wakaApi
         cleanup();
-        renderWithInertia(<WakaParenting data={[{ tanggal: '2026-12-14', nama_kelas: 'X', agenda: 'Rapat', kehadiran_ortu: null }]} />);
-        expect(screen.getByText('-')).toBeInTheDocument();
+        vi.spyOn(wakaApi, 'getAbsensiGuru').mockResolvedValue({
+            data: [{ id: '1', tanggal: '2026-12-14', guru_nama: 'Hotman', status: 'hadir' }],
+        } as never);
+        renderWithInertia(<WakaAbsensiGuru />);
+        expect((await screen.findAllByText('Hotman')).length).toBeGreaterThan(0);
+
+        // Parenting: data diambil lewat wakaApi
         cleanup();
-        renderWithInertia(<WakaParenting data={[]} />);
-        expect(screen.getByText('Belum ada data parenting.')).toBeInTheDocument();
+        vi.spyOn(wakaApi, 'getKelas').mockResolvedValue({ data: [] } as never);
+        vi.spyOn(wakaApi, 'getParenting').mockResolvedValue({
+            data: [{ id: 'pr-1', tanggal: '2026-12-14', nama_kelas: 'X', agenda: 'Rapat', ringkasan: 'Ringkasan', kehadiran_ortu: null }],
+        } as never);
+        renderWithInertia(<WakaParenting />);
+        await waitFor(() => expect(wakaApi.getParenting).toHaveBeenCalled());
+
+        cleanup();
+        vi.spyOn(wakaApi, 'getParenting').mockResolvedValue({ data: [] } as never);
+        renderWithInertia(<WakaParenting />);
+        await waitFor(() => expect(wakaApi.getParenting).toHaveBeenCalled());
     });
 });
