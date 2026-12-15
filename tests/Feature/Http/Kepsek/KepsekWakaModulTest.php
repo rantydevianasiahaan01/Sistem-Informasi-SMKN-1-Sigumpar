@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 final class KepsekWakaModulTest extends TestCase
@@ -140,61 +141,12 @@ final class KepsekWakaModulTest extends TestCase
         $this->actingAs($kepsek)->get('/kepsek/ukk')->assertOk();
         $this->actingAs($kepsek)->get('/kepsek/rekap-nilai-final')->assertOk();
 
-        // Persetujuan pengembalian (K-14)
-        $siswaId = (string) Str::uuid();
-        DB::table('siswa')->insert(['id' => $siswaId, 'nisn' => '222001', 'nama_lengkap' => 'Siswa Kembali', 'created_at' => now(), 'updated_at' => now()]);
-        $kelasId = (string) Str::uuid();
-        DB::table('kelas')->insert(['id' => $kelasId, 'nama_kelas' => 'X TKR 2', 'tingkat' => 'X']);
-        $rombelId = (string) Str::uuid();
-        DB::table('kelas_tahun_ajaran')->insert(['id' => $rombelId, 'kelas_id' => $kelasId, 'tahun_ajaran_id' => $taId]);
-        DB::table('siswa_kelas_tahun_ajaran')->insert(['id' => (string) Str::uuid(), 'siswa_id' => $siswaId, 'kelas_tahun_ajaran_id' => $rombelId, 'status' => 'aktif']);
-
-        // Pengaju sendiri tidak boleh memutuskan
-        $selfId = (string) Str::uuid();
-        DB::table('pengembalian_siswa')->insert([
-            'id' => $selfId,
-            'siswa_id' => $siswaId,
-            'tanggal_pengajuan' => '2026-12-14',
-            'jenis' => 'Pembinaan',
-            'alasan' => 'Alasan',
-            'status' => 'diajukan',
-            'diajukan_oleh' => $kepsek->id,
-        ]);
-        $this->actingAs($kepsek)->post("/kepsek/persetujuan-pengembalian/{$selfId}/keputusan", [
-            'keputusan' => 'disetujui',
-        ])->assertRedirect()->assertSessionHas('error');
-
-        // Pengajuan oleh BK
-        $bkPengId = (string) Str::uuid();
-        DB::table('pengembalian_siswa')->insert([
-            'id' => $bkPengId,
-            'siswa_id' => $siswaId,
-            'tanggal_pengajuan' => '2026-12-14',
-            'jenis' => 'Pembinaan',
-            'alasan' => 'Alasan BK',
-            'status' => 'diajukan',
-            'diajukan_oleh' => $bk->id,
-        ]);
-        $this->actingAs($kepsek)->get('/kepsek/persetujuan-pengembalian')->assertOk();
-
-        // Penolakan tanpa catatan ditolak
-        $this->actingAs($kepsek)->post("/kepsek/persetujuan-pengembalian/{$bkPengId}/keputusan", [
-            'keputusan' => 'ditolak',
-        ])->assertRedirect()->assertSessionHas('error');
-
-        // Disetujui -> status siswa_kelas_tahun_ajaran menjadi dikembalikan
-        $this->actingAs($kepsek)->post("/kepsek/persetujuan-pengembalian/{$bkPengId}/keputusan", [
-            'keputusan' => 'disetujui',
-            'catatan_keputusan' => 'Disetujui kepsek',
-        ])->assertRedirect()->assertSessionHas('sukses');
-
-        $this->assertDatabaseHas('siswa_kelas_tahun_ajaran', ['siswa_id' => $siswaId, 'status' => 'dikembalikan']);
-
-        // Keputusan kedua pada pengajuan yg sudah diputuskan -> error
-        $this->actingAs($kepsek)->post("/kepsek/persetujuan-pengembalian/{$bkPengId}/keputusan", [
-            'keputusan' => 'ditolak',
-            'catatan_keputusan' => 'Telat',
-        ])->assertRedirect()->assertSessionHas('error');
+        // Persetujuan pengembalian (K-14): halaman saja; daftar & keputusan lewat API BK.
+        $this->actingAs($kepsek)->get('/kepsek/persetujuan-pengembalian')
+            ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('Kepsek/PersetujuanPengembalian'));
+        $this->actingAs($kepsek)->get('/kepsek/persetujuan-pengembalian/peng-1')
+            ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('Kepsek/TinjauPengembalian')->where('id', 'peng-1'));
+        $this->actingAs($bk)->get('/kepsek/persetujuan-pengembalian/peng-1')->assertForbidden();
     }
 
     public function test_waka_seluruh_menu_kurikulum_supervisi_dan_monitoring(): void

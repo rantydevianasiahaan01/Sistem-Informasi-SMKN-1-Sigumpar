@@ -99,19 +99,32 @@ const formData = (isi: Record<string, string | Blob | null | undefined>): FormDa
     return fd;
 };
 
+/**
+ * Rekap per kelas (WaliApiController) di alamat dasar tertentu: `/wali/api` untuk kelas yang
+ * diampu wali, `/pimpinan/api` untuk semua kelas (Kepala Sekolah & Waka).
+ */
+export const buatApiRekapKelas = (dasarApi: string) => {
+    const baca = async <T>(url: string, params?: Param): Promise<Jawaban<T>> => (await axios.get<Jawaban<T>>(dasarApi + url, { params })).data;
+    return {
+        getKelas: (params?: { tahun_ajaran_id?: string }) => baca<KelasWali[]>('/kelas', params),
+        getMapelKelas: (kelasId: string) => baca<MapelKelas[]>(`/kelas/${kelasId}/mapel`),
+        getRekapMapel: (params: { kelas_id: string; pengampu_id?: string; tanggal_mulai?: string; tanggal_akhir?: string }) =>
+            baca<BarisRekapPresensi[]>('/presensi/rekap-mapel', params),
+        getRekapNilai: (params: { kelas_id: string; pengampu_id?: string }) => baca<BarisRekapNilai[]>('/rekap-nilai', params),
+    };
+};
+
+export type ApiRekapKelas = ReturnType<typeof buatApiRekapKelas>;
+
 /** API Wali Kelas (`/wali/api/*`, WaliApiController). */
 export const waliApi = {
-    getKelas: (params?: { tahun_ajaran_id?: string }) => ambil<KelasWali[]>('/kelas', params),
-    getMapelKelas: (kelasId: string) => ambil<MapelKelas[]>(`/kelas/${kelasId}/mapel`),
+    ...buatApiRekapKelas(dasar),
     getSiswa: (kelasId: string) => ambil<SiswaWali[]>('/presensi/siswa', { kelas_id: kelasId }),
     getPresensi: (params: { kelas_id: string; tanggal: string }) => ambil<BarisPresensi[]>('/presensi', params),
     simpanPresensi: (data: { kelas_id: string; tanggal: string; data_absensi: { siswa_id: string; status: string; keterangan: string }[] }) =>
         kirim<{ jumlah: number }>('/presensi', data),
     getRekapPresensi: (params: { kelas_id: string; tanggal_mulai?: string; tanggal_akhir?: string }) =>
         ambil<BarisRekapPresensi[]>('/presensi/rekap', params),
-    getRekapMapel: (params: { kelas_id: string; pengampu_id?: string; tanggal_mulai?: string; tanggal_akhir?: string }) =>
-        ambil<BarisRekapPresensi[]>('/presensi/rekap-mapel', params),
-    getRekapNilai: (params: { kelas_id: string; pengampu_id?: string }) => ambil<BarisRekapNilai[]>('/rekap-nilai', params),
     getRefleksi: (kelasId: string) => ambil<Refleksi[]>('/refleksi', { kelas_id: kelasId }),
     simpanRefleksi: (data: { kelas_id: string; tanggal: string; capaian: string; tantangan: string; rencana: string }) =>
         kirim<{ id: string }>('/refleksi', data),

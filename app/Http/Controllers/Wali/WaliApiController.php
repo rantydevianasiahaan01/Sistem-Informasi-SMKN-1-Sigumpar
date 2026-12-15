@@ -454,7 +454,8 @@ final class WaliApiController extends Controller
         return DB::table('kelas_tahun_ajaran as kta')
             ->join('kelas as k', 'k.id', '=', 'kta.kelas_id')
             ->join('tahun_ajaran as ta', 'ta.id', '=', 'kta.tahun_ajaran_id')
-            ->when($user->guru_id !== null, static fn (Builder $q): Builder => $q->where('kta.wali_kelas_guru_id', $user->guru_id))
+            // Rute `pimpinan.*` (Kepala Sekolah/Waka) hanya membaca rekap, untuk semua kelas.
+            ->when($user->guru_id !== null && ! $request->routeIs('pimpinan.*'), static fn (Builder $q): Builder => $q->where('kta.wali_kelas_guru_id', $user->guru_id))
             ->select(['kta.id', 'k.id as kelas_id', 'k.nama_kelas', 'k.tingkat', 'ta.id as tahun_ajaran_id', 'ta.tanggal_mulai', 'ta.tanggal_selesai']);
     }
 

@@ -17,34 +17,16 @@ use Inertia\Response;
 
 final class KepsekController extends Controller
 {
+    /** Halaman Rekap Absensi Guru; data dari `/pimpinan/api/absensi-guru`. */
     public function absensiGuru(): Response
     {
-        $data = DB::table('absensi_guru as ag')
-            ->join('guru as g', 'g.id', '=', 'ag.guru_id')
-            ->select(['ag.id', 'ag.tanggal', 'ag.jam_masuk', 'ag.jam_keluar', 'ag.status', 'ag.keterangan', 'g.nama_lengkap as guru_nama'])
-            ->orderByDesc('ag.tanggal')
-            ->limit(100)
-            ->get()
-            ->map(static fn (object $r): array => (array) $r)
-            ->values()
-            ->all();
-
-        return Inertia::render('Kepsek/AbsensiGuru', ['data' => $data]);
+        return Inertia::render('Kepsek/AbsensiGuru');
     }
 
+    /** Halaman Rekap Absensi Siswa; data dari `/pimpinan/api` (rekap per kelas & mapel). */
     public function absensiSiswa(): Response
     {
-        $data = DB::table('absensi_siswa as a')
-            ->join('siswa as s', 's.id', '=', 'a.siswa_id')
-            ->select(['a.id', 'a.tanggal', 'a.status', 'a.keterangan', 's.nisn', 's.nama_lengkap as siswa_nama'])
-            ->orderByDesc('a.tanggal')
-            ->limit(100)
-            ->get()
-            ->map(static fn (object $r): array => (array) $r)
-            ->values()
-            ->all();
-
-        return Inertia::render('Kepsek/AbsensiSiswa', ['data' => $data]);
+        return Inertia::render('Kepsek/AbsensiSiswa');
     }
 
     public function perangkatAjar(): Response
@@ -247,104 +229,33 @@ final class KepsekController extends Controller
         return back()->with('sukses', "Berhasil mengimpor {$jumlah} data evaluasi kinerja guru.");
     }
 
+    /** Monitoring PKL (baca saja); data dari `/pimpinan/api/vokasi/*`. */
     public function pkl(): Response
     {
-        $data = DB::table('penempatan_pkl as pk')
-            ->join('siswa as s', 's.id', '=', 'pk.siswa_id')
-            ->join('perusahaan_pkl as pr', 'pr.id', '=', 'pk.perusahaan_id')
-            ->select(['pk.id', 'pk.posisi', 'pk.tanggal_mulai', 'pk.status', 's.nama_lengkap as siswa_nama', 'pr.nama as perusahaan_nama'])
-            ->orderBy('s.nama_lengkap')
-            ->get()
-            ->map(static fn (object $r): array => (array) $r)
-            ->values()
-            ->all();
-
-        return Inertia::render('Kepsek/Pkl', ['data' => $data]);
+        return Inertia::render('Kepsek/Pkl');
     }
 
+    /** Monitoring UKK (baca saja); data dari `/pimpinan/api/vokasi/*`. */
     public function ukk(): Response
     {
-        $data = DB::table('nilai_ukk as nu')
-            ->join('siswa as s', 's.id', '=', 'nu.siswa_id')
-            ->join('soal_ukk as su', 'su.id', '=', 'nu.soal_id')
-            ->select(['nu.id', 'nu.nilai_praktik', 'nu.nilai_sikap', 's.nama_lengkap as siswa_nama', 'su.judul_tugas'])
-            ->orderBy('s.nama_lengkap')
-            ->get()
-            ->map(static fn (object $r): array => (array) $r)
-            ->values()
-            ->all();
-
-        return Inertia::render('Kepsek/Ukk', ['data' => $data]);
+        return Inertia::render('Kepsek/Ukk');
     }
 
+    /** Daftar pengajuan pengembalian siswa; data dan keputusan lewat API BK (`/bk/api/pengembalian`). */
     public function persetujuanPengembalian(): Response
     {
-        $data = DB::table('pengembalian_siswa as p')
-            ->join('siswa as s', 's.id', '=', 'p.siswa_id')
-            ->select(['p.*', 's.nisn', 's.nama_lengkap as siswa_nama'])
-            ->orderByDesc('p.tanggal_pengajuan')
-            ->get()
-            ->map(static fn (object $r): array => (array) $r)
-            ->values()
-            ->all();
-
-        return Inertia::render('Kepsek/PersetujuanPengembalian', ['pengembalian' => $data]);
+        return Inertia::render('Kepsek/PersetujuanPengembalian');
     }
 
-    public function keputusanPengembalian(Request $request, string $id): RedirectResponse
+    /** Tinjau satu pengajuan lalu setujui/tolak (route lama `/kepsek/persetujuan-pengembalian/:id`). */
+    public function tinjauPengembalian(string $id): Response
     {
-        $row = DB::table('pengembalian_siswa')->where('id', $id)->first();
-        if ($row === null || $row->status !== 'diajukan') {
-            return back()->with('error', 'Pengajuan pengembalian tidak dalam status diajukan.');
-        }
-
-        /** @var User $actor */
-        $actor = $request->user();
-        if ($row->diajukan_oleh === $actor->id) {
-            return back()->with('error', 'Pengaju tidak boleh memutuskan pengajuannya sendiri.');
-        }
-
-        $validated = $request->validate([
-            'keputusan' => ['required', Rule::in(['disetujui', 'ditolak'])],
-            'catatan_keputusan' => ['nullable', 'string'],
-        ]);
-
-        if ($validated['keputusan'] === 'ditolak' && empty($validated['catatan_keputusan'])) {
-            return back()->with('error', 'Penolakan wajib disertai catatan keputusan.');
-        }
-
-        DB::transaction(function () use ($validated, $id, $row, $actor): void {
-            DB::table('pengembalian_siswa')->where('id', $id)->update([
-                'status' => $validated['keputusan'],
-                'diputuskan_oleh' => $actor->id,
-                'tanggal_keputusan' => now(),
-                'catatan_keputusan' => $validated['catatan_keputusan'] ?? null,
-            ]);
-
-            if ($validated['keputusan'] === 'disetujui') {
-                DB::table('siswa_kelas_tahun_ajaran')
-                    ->where('siswa_id', $row->siswa_id)
-                    ->update(['status' => 'dikembalikan']);
-            }
-        });
-
-        return back()->with('sukses', 'Keputusan pengembalian siswa berhasil disimpan.');
+        return Inertia::render('Kepsek/TinjauPengembalian', ['id' => $id]);
     }
 
+    /** Rekap nilai final semua kelas; data dari `/pimpinan/api/rekap-nilai`. */
     public function rekapNilaiFinal(): Response
     {
-        $data = DB::table('nilai_siswa as n')
-            ->join('siswa as s', 's.id', '=', 'n.siswa_id')
-            ->join('pengampu as p', 'p.id', '=', 'n.pengampu_id')
-            ->join('mata_pelajaran as m', 'm.id', '=', 'p.mapel_id')
-            ->select(['n.id', 'n.semester', 'n.tugas', 'n.uts', 'n.uas', 'n.predikat_perilaku', 's.nama_lengkap as siswa_nama', 'm.nama_mapel'])
-            ->orderBy('s.nama_lengkap')
-            ->limit(100)
-            ->get()
-            ->map(static fn (object $r): array => (array) $r)
-            ->values()
-            ->all();
-
-        return Inertia::render('Kepsek/RekapNilaiFinal', ['data' => $data]);
+        return Inertia::render('Kepsek/RekapNilaiFinal');
     }
 }
