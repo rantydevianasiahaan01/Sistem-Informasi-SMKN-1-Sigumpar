@@ -9,7 +9,7 @@ import type { AuthUser, Peran } from '@/types';
 
 function buatPengumuman(jumlah: number): PengumumanItem[] {
     return Array.from({ length: jumlah }, (_, i) => ({
-        id: i + 1,
+        id: `p${i + 1}`,
         judul: `Pengumuman ${i + 1}`,
         isi: i === 0 ? null : `Isi pengumuman nomor ${i + 1}`,
         tanggal: i === 0 ? null : '2026-12-14',
@@ -84,6 +84,13 @@ describe('Halaman Dashboard & Hak Akses Peran', () => {
 
         expect(screen.getByText('10 pengumuman')).toBeInTheDocument();
         expect(screen.getByText('Pengumuman 1')).toBeInTheDocument();
+        const kunjungi = vi.spyOn(router, 'visit').mockImplementation(() => {});
+        fireEvent.click(screen.getByText('Pengumuman 1'));
+        expect(kunjungi).toHaveBeenCalledWith('/pengumuman/p1');
+        fireEvent.keyDown(screen.getByText('Pengumuman 2').closest('[role="link"]')!, { key: 'Enter' });
+        expect(kunjungi).toHaveBeenLastCalledWith('/pengumuman/p2');
+        fireEvent.keyDown(screen.getByText('Pengumuman 2').closest('[role="link"]')!, { key: 'Tab' });
+        expect(kunjungi).toHaveBeenCalledTimes(2);
         expect(screen.queryByText('Pengumuman 9')).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'Selanjutnya →' }));

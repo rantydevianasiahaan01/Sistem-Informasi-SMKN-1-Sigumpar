@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Head, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 
-import { LABEL_PERAN } from '@/config/menuByRole';
+import { labelSemuaPeran } from '@/config/menuByRole';
 import AppLayout from '@/layouts/AppLayout';
 import type { SharedProps } from '@/types';
 
 export interface PengumumanItem {
-    id: number;
+    id: string;
     judul: string;
     isi: string | null;
     tanggal: string | null;
@@ -62,8 +62,7 @@ export default function Dashboard({
         return () => clearInterval(timer);
     }, []);
 
-    const firstRole = auth.user?.peran[0];
-    const resolvedRole = labelPeran ?? (firstRole ? LABEL_PERAN[firstRole] : 'Pengguna');
+    const resolvedRole = labelPeran ?? labelSemuaPeran(auth.user?.peran ?? []);
     const userName = namaPengguna ?? auth.user?.nama_lengkap ?? 'Pengguna';
     const resolvedFoto = fotoUrl ?? auth.user?.foto_profil ?? null;
     const initial = userName.charAt(0).toUpperCase();
@@ -136,7 +135,11 @@ export default function Dashboard({
                             currentItems.map((item) => (
                                 <div
                                     key={item.id}
-                                    className="flex gap-6 px-4 md:px-6 py-5 hover:bg-gray-50 transition-colors"
+                                    role="link"
+                                    tabIndex={0}
+                                    onClick={() => router.visit(`/pengumuman/${item.id}`)}
+                                    onKeyDown={(e) => e.key === 'Enter' && router.visit(`/pengumuman/${item.id}`)}
+                                    className="flex gap-6 px-4 md:px-6 py-5 hover:bg-gray-50 cursor-pointer group transition-colors"
                                 >
                                     <div className="w-28 flex-shrink-0 pt-0.5">
                                         <span className="text-xs text-gray-400 font-medium">
@@ -144,14 +147,14 @@ export default function Dashboard({
                                         </span>
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                        <h3 className="text-sm font-bold text-gray-800 truncate">
+                                        <h3 className="text-sm font-bold text-gray-800 group-hover:text-blue-600 transition-colors truncate">
                                             {item.judul}
                                         </h3>
                                         <p className="text-xs text-gray-500 mt-1 line-clamp-2">
                                             {item.isi ?? ''}
                                         </p>
                                     </div>
-                                    <div className="flex-shrink-0 text-gray-300">→</div>
+                                    <div className="flex-shrink-0 text-gray-300 group-hover:text-blue-400 transition-colors">→</div>
                                 </div>
                             ))
                         ) : (

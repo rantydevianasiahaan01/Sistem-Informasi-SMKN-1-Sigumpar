@@ -65,8 +65,15 @@ export const LABEL_PERAN: Record<Peran, string> = {
     'guru-mapel': 'Guru Mata Pelajaran',
     pramuka: 'Pembina Pramuka',
     vokasi: 'Vokasi',
-    bk: 'Bimbingan Konseling',
+    bk: 'Guru BK',
 };
+
+/** Label semua peran seperti sistem lama: urut nama peran, dipisah koma ("Guru BK, Kepala Sekolah"). */
+export const labelSemuaPeran = (peran: readonly Peran[]): string =>
+    [...peran]
+        .sort()
+        .map((p) => LABEL_PERAN[p])
+        .join(', ') || 'Pengguna';
 
 export const ROLE_MENU_GROUPS: RoleMenuGroup[] = [
     {

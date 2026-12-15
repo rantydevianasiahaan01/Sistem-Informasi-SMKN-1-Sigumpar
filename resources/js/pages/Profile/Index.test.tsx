@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ProfileIndex, { type GuruProfil } from '@/pages/Profile/Index';
@@ -11,7 +11,8 @@ const GURU_DEMO: GuruProfil = {
     nama_lengkap: 'Hotman Pardede',
     email: 'hotman@demo.local',
     no_telepon: '08123456789',
-    jabatan: 'Guru Informatika',
+    jabatan: 'Guru',
+    mata_pelajaran: 'Basis Data, Pemrograman Web',
 };
 
 describe('Halaman Profil Saya', () => {
@@ -45,7 +46,7 @@ describe('Halaman Profil Saya', () => {
         });
 
         expect(screen.getByText('DEMO-0003')).toBeInTheDocument();
-        expect(screen.getByText('Guru Informatika')).toBeInTheDocument();
+        expect(screen.getByText('Basis Data, Pemrograman Web')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'Ubah Foto' }));
         const inputFile = screen.getByLabelText('Pilih foto profil') as HTMLInputElement;
@@ -91,5 +92,11 @@ describe('Halaman Profil Saya', () => {
         fireEvent.change(konfirmasi, { target: { value: 'Baru#1234' } });
         fireEvent.submit(lama.closest('form')!);
         expect(router.post).toHaveBeenCalled();
+
+        vi.mocked(router.post).mockImplementation((_url, _data, options) => {
+            act(() => (options as { onStart?: (v: unknown) => void } | undefined)?.onStart?.({}));
+        });
+        fireEvent.submit(lama.closest('form')!);
+        expect(screen.getByRole('button', { name: 'Menyimpan...' })).toBeDisabled();
     });
 });

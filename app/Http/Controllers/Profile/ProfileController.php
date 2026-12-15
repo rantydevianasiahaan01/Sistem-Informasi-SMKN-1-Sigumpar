@@ -41,7 +41,18 @@ final class ProfileController extends Controller
                 ->first();
 
             if ($guruRow !== null) {
-                $guru = (array) $guruRow;
+                // Mapel yang diampu pada tahun ajaran aktif (sistem lama menampilkan "Mata Pelajaran").
+                $mapel = DB::table('pengampu as pg')
+                    ->join('mata_pelajaran as m', 'm.id', '=', 'pg.mapel_id')
+                    ->join('kelas_tahun_ajaran as kta', 'kta.id', '=', 'pg.kelas_tahun_ajaran_id')
+                    ->join('tahun_ajaran as ta', 'ta.id', '=', 'kta.tahun_ajaran_id')
+                    ->where('ta.is_active', true)
+                    ->where('pg.guru_id', $user->guru_id)
+                    ->distinct()
+                    ->orderBy('m.nama_mapel')
+                    ->pluck('m.nama_mapel')
+                    ->implode(', ');
+                $guru = [...(array) $guruRow, 'mata_pelajaran' => $mapel !== '' ? $mapel : null];
             }
         }
 

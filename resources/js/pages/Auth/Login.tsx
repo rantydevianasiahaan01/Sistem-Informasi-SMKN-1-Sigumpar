@@ -87,7 +87,7 @@ export default function Login() {
                                 <button
                                     type="button"
                                     onClick={() => setLihatPassword((v) => !v)}
-                                    className="mt-1.5 text-xs text-gray-500 hover:text-gray-700"
+                                    className="mt-2 text-xs font-semibold text-blue-600 hover:text-blue-800"
                                 >
                                     {lihatPassword ? 'Sembunyikan' : 'Tampilkan'} password
                                 </button>
@@ -96,12 +96,14 @@ export default function Login() {
                             <button
                                 type="submit"
                                 disabled={processing}
-                                className="w-full py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 disabled:opacity-50"
+                                className="w-full py-3 bg-[#0f4f86] hover:bg-[#0d4678] disabled:opacity-60 text-white font-bold text-sm rounded-xl transition-all"
                             >
-                                Masuk
+                                {processing ? 'Memproses...' : 'Masuk'}
                             </button>
                         </form>
                     </div>
+
+                    <p className="mt-5 text-center text-xs text-gray-400">Lupa password? Hubungi tata usaha untuk mereset akun Anda.</p>
                 </div>
             </div>
         </>

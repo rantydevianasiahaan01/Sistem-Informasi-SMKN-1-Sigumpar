@@ -6,7 +6,7 @@ import {
     getActiveMenuKeys,
     hasRole,
     isHrefActive,
-    LABEL_PERAN,
+    labelSemuaPeran,
     type MenuLinkItem,
     type MenuSubGroup,
     ROLE_MENU_GROUPS,
@@ -106,34 +106,11 @@ export default function AppLayout({
     };
 
     const resolvedName = namaPengguna ?? authUser?.nama_lengkap ?? 'Pengguna';
-    const firstRole = userPeran[0];
-    const resolvedRole = labelPeran ?? (firstRole ? LABEL_PERAN[firstRole] : 'Pengguna');
+    const resolvedRole = labelPeran ?? labelSemuaPeran(userPeran);
     const resolvedFoto = fotoUrl ?? authUser?.foto_profil ?? null;
     const initial = resolvedName.charAt(0).toUpperCase();
 
     const visibleGroups = ROLE_MENU_GROUPS.filter((group) => hasRole(userPeran, group.role));
-
-    const breadcrumb = (() => {
-        if (currentPath === '/') {
-            return { group: null, label: 'Dashboard' };
-        }
-        if (currentPath === '/profile') {
-            return { group: null, label: 'Profil Saya' };
-        }
-        for (const g of ROLE_MENU_GROUPS) {
-            for (const item of g.items) {
-                if (item.type === 'subgroup') {
-                    const found = item.items.find((sub) => isHrefActive(currentPath, sub.href));
-                    if (found) {
-                        return { group: g.title, label: found.label };
-                    }
-                } else if (isHrefActive(currentPath, item.href)) {
-                    return { group: g.title, label: item.label };
-                }
-            }
-        }
-        return null;
-    })();
 
     return (
         <div className="smk-shell">
@@ -267,7 +244,7 @@ export default function AppLayout({
             <main className="smk-main">
                 <div className="smk-mobile-header lg:hidden flex items-center justify-between p-4 mb-4 bg-white rounded-xl shadow-sm border border-gray-100">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-[#1C5891] rounded-xl flex items-center justify-center text-white overflow-hidden">
+                        <div className="w-10 h-10 bg-[#1b598c] rounded-xl flex items-center justify-center text-white overflow-hidden">
                             <img
                                 src="/images/logo.jpeg"
                                 alt="Logo SMKN 1 Sigumpar"
@@ -306,19 +283,8 @@ export default function AppLayout({
                         aria-label={isSidebarOpen ? 'Tutup sidebar' : 'Buka sidebar'}
                         title={isSidebarOpen ? 'Tutup sidebar' : 'Buka sidebar'}
                     >
-                        <Menu size={20} aria-hidden="true" />
+                        <Menu size={22} aria-hidden="true" />
                     </button>
-                    {breadcrumb && (
-                        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
-                            {breadcrumb.group && (
-                                <>
-                                    <span className="font-medium text-gray-400">{breadcrumb.group}</span>
-                                    <ChevronRight size={14} className="text-gray-300" aria-hidden="true" />
-                                </>
-                            )}
-                            <span className="font-semibold text-[#1C5891]">{breadcrumb.label}</span>
-                        </nav>
-                    )}
                 </div>
 
                 {children}
