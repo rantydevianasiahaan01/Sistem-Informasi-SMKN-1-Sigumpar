@@ -42,8 +42,11 @@ test.describe('TS-04: Tata Usaha — Operasional & Jadwal', () => {
         await expect(baris).toBeVisible();
 
         await menuBaris(page, baris, 'Detail');
-        await expect(page.getByRole('dialog', { name: 'Detail Pengumuman' })).toContainText('Isi uji Playwright');
-        await page.getByRole('button', { name: 'Tutup' }).first().click();
+        const detail = page.getByRole('dialog', { name: 'Detail Pengumuman' });
+        await expect(detail).toContainText('Isi uji Playwright');
+        // Tombol "Tutup" di dalam panel detail (layout juga punya tombol bernama Tutup).
+        await detail.getByRole('button', { name: 'Tutup', exact: true }).last().click();
+        await expect(detail).toHaveCount(0);
 
         await menuBaris(page, baris, 'Hapus');
         await page.getByPlaceholder(judul, { exact: true }).fill(judul);
@@ -115,7 +118,8 @@ test.describe('TS-04: Tata Usaha — Operasional & Jadwal', () => {
         const dialog = page.getByRole('dialog', { name: 'Tambah Jadwal Upacara' });
         await dialog.getByLabel('Tanggal Upacara').fill('2026-12-21');
         await pilihPertama(dialog.getByLabel('Petugas Upacara'));
-        await dialog.getByLabel('Tugas').fill(tugas);
+        // getByLabel('Tugas') juga cocok dengan "Petugas Upacara", jadi pakai kotak teks bernama tepat "Tugas".
+        await dialog.getByRole('textbox', { name: /^Tugas/ }).fill(tugas);
         await page.getByRole('button', { name: 'Simpan', exact: true }).click();
 
         await page.getByPlaceholder('Cari tanggal, nama, atau tugas...').fill(tugas);
