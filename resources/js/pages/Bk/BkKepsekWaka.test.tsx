@@ -4,8 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import KepsekEvaluasiKinerja from '@/pages/Kepsek/EvaluasiKinerja';
 import KepsekPerangkatAjar from '@/pages/Kepsek/PerangkatAjar';
-import KepsekPkl from '@/pages/Kepsek/Pkl';
-import KepsekUkk from '@/pages/Kepsek/Ukk';
 import WakaAbsensiGuru from '@/pages/Waka/AbsensiGuru';
 import WakaJadwal from '@/pages/Waka/Jadwal';
 import WakaKurikulum from '@/pages/Waka/Kurikulum';
@@ -38,16 +36,6 @@ describe('Halaman Kepala Sekolah dan Waka Sekolah', () => {
     });
 
     it('menguji seluruh halaman Kepala Sekolah', () => {
-        renderWithInertia(<KepsekPkl data={[{ siswa_nama: 'Andreas', perusahaan_nama: 'PT A', posisi: 'IT', status: 'aktif' }]} />);
-        cleanup();
-        renderWithInertia(<KepsekPkl data={[{ siswa_nama: 'Andreas', perusahaan_nama: 'PT A', posisi: null, status: 'aktif' }]} />);
-        expect(screen.getByText('-')).toBeInTheDocument();
-        cleanup();
-        renderWithInertia(<KepsekPkl data={[]} />);
-        expect(screen.getByText('Belum ada data PKL.')).toBeInTheDocument();
-        cleanup();
-        renderWithInertia(<KepsekUkk data={[{ id: '1', siswa_nama: 'Andreas', judul_tugas: 'Kasir', nilai_praktik: 90, nilai_sikap: 85 }]} />);
-        cleanup();
         renderWithInertia(
             <KepsekPerangkatAjar
                 perangkat={[
@@ -245,6 +233,10 @@ describe('Halaman Kepala Sekolah dan Waka Sekolah', () => {
         cleanup();
         renderWithInertia(<WakaAbsensiGuru data={[{ id: '1', tanggal: '2026-12-14', guru_nama: 'Hotman', status: 'hadir' }]} />);
         cleanup();
-        renderWithInertia(<WakaParenting data={[{ id: '1', tanggal: '2026-12-14', nama_kelas: 'X', agenda: 'Rapat', kehadiran_ortu: 20 }]} />);
+        renderWithInertia(<WakaParenting data={[{ tanggal: '2026-12-14', nama_kelas: 'X', agenda: 'Rapat', kehadiran_ortu: null }]} />);
+        expect(screen.getByText('-')).toBeInTheDocument();
+        cleanup();
+        renderWithInertia(<WakaParenting data={[]} />);
+        expect(screen.getByText('Belum ada data parenting.')).toBeInTheDocument();
     });
 });

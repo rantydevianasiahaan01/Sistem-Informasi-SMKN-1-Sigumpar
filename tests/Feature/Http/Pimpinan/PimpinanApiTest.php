@@ -185,4 +185,26 @@ final class PimpinanApiTest extends TestCase
         // Wali kelas lain tetap dibatasi kelasnya sendiri di /wali/api.
         $this->actingAs($this->buatUser('wali-kelas', $this->guruB))->getJson("/wali/api/kelas/{$this->rombel}/mapel")->assertNotFound();
     }
+
+    public function test_monitoring_vokasi_baca_saja(): void
+    {
+        $api = '/pimpinan/api/vokasi';
+        $kelas = $this->actingAs($this->kepsek)->getJson("{$api}/kelas")->assertOk()->json('data');
+        $this->assertIsArray($kelas);
+        $this->assertContains($this->rombel, array_column($kelas, 'id'));
+        $this->actingAs($this->kepsek)->getJson("{$api}/siswa?kelas_id={$this->rombel}")->assertOk()->assertJsonPath('data.0.nama_lengkap', 'Siswa Pimpinan');
+        $this->actingAs($this->kepsek)->getJson("{$api}/pkl/lokasi")->assertOk();
+        $this->actingAs($this->kepsek)->getJson("{$api}/pkl/progres?kelas_id={$this->rombel}")->assertOk();
+        $this->actingAs($this->kepsek)->getJson("{$api}/pkl/nilai?kelas_id={$this->rombel}")->assertOk()->assertJsonCount(1, 'data.siswa');
+        foreach (['soal', 'progres', 'nilai', 'sertifikat'] as $ukk) {
+            $this->actingAs($this->kepsek)->getJson("{$api}/ukk/{$ukk}?kelas_id={$this->rombel}")->assertOk()->assertJsonCount(0, 'data');
+        }
+        foreach (['pkl/lokasi/%s/foto', 'ukk/soal/%s/berkas', 'ukk/sertifikat/%s/berkas'] as $berkas) {
+            $this->actingAs($this->kepsek)->getJson($api.'/'.sprintf($berkas, Str::uuid()))->assertNotFound();
+        }
+
+        // Tidak ada rute ubah untuk pimpinan; role lain tidak boleh membaca.
+        $this->actingAs($this->kepsek)->postJson("{$api}/pkl/nilai", [])->assertStatus(405);
+        $this->actingAs($this->buatUser('vokasi'))->getJson("{$api}/kelas")->assertForbidden();
+    }
 }

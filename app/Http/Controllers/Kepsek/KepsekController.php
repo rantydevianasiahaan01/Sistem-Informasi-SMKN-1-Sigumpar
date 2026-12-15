@@ -229,34 +229,16 @@ final class KepsekController extends Controller
         return back()->with('sukses', "Berhasil mengimpor {$jumlah} data evaluasi kinerja guru.");
     }
 
+    /** Monitoring PKL (baca saja); data dari `/pimpinan/api/vokasi/*`. */
     public function pkl(): Response
     {
-        $data = DB::table('penempatan_pkl as pk')
-            ->join('siswa as s', 's.id', '=', 'pk.siswa_id')
-            ->join('perusahaan_pkl as pr', 'pr.id', '=', 'pk.perusahaan_id')
-            ->select(['pk.id', 'pk.posisi', 'pk.tanggal_mulai', 'pk.status', 's.nama_lengkap as siswa_nama', 'pr.nama as perusahaan_nama'])
-            ->orderBy('s.nama_lengkap')
-            ->get()
-            ->map(static fn (object $r): array => (array) $r)
-            ->values()
-            ->all();
-
-        return Inertia::render('Kepsek/Pkl', ['data' => $data]);
+        return Inertia::render('Kepsek/Pkl');
     }
 
+    /** Monitoring UKK (baca saja); data dari `/pimpinan/api/vokasi/*`. */
     public function ukk(): Response
     {
-        $data = DB::table('nilai_ukk as nu')
-            ->join('siswa as s', 's.id', '=', 'nu.siswa_id')
-            ->join('soal_ukk as su', 'su.id', '=', 'nu.soal_id')
-            ->select(['nu.id', 'nu.nilai_praktik', 'nu.nilai_sikap', 's.nama_lengkap as siswa_nama', 'su.judul_tugas'])
-            ->orderBy('s.nama_lengkap')
-            ->get()
-            ->map(static fn (object $r): array => (array) $r)
-            ->values()
-            ->all();
-
-        return Inertia::render('Kepsek/Ukk', ['data' => $data]);
+        return Inertia::render('Kepsek/Ukk');
     }
 
     /** Daftar pengajuan pengembalian siswa; data dan keputusan lewat API BK (`/bk/api/pengembalian`). */
