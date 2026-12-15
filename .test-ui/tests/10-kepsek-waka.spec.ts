@@ -3,32 +3,35 @@ import { expect, test } from '@playwright/test';
 import { loginAs } from './helpers/auth';
 
 test.describe('TS-10: Kepala Sekolah & Wakil Kepala Sekolah', () => {
-    test('TC-10.1: Kepala Sekolah — Evaluasi Kinerja Guru (Impor Excel & Modal CRUD)', async ({ page }) => {
+    test('TC-10.1: Kepala Sekolah — Evaluasi Kinerja Guru (form kriteria & hasil)', async ({ page }) => {
         await loginAs(page, 'kepsek.demo');
         await page.goto('/kepsek/evaluasi-kinerja');
-        await expect(page.getByRole('heading', { name: 'Evaluasi Kinerja Guru' })).toBeVisible();
-        await expect(page.getByRole('link', { name: 'Template Excel (.xlsx)' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'EVALUASI KINERJA GURU' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Hasil Evaluasi' })).toBeVisible();
+
+        const pilih = page.getByLabel('Pilih Guru Mapel');
+        await expect(pilih).toBeEnabled();
+        const pilihan = await pilih.locator('option').count();
+        test.skip(pilihan < 2, 'Belum ada guru yang mengampu mapel pada tahun ajaran aktif');
 
         const catatan = `Catatan UI ${Date.now()}`;
-        await page.getByRole('button', { name: 'Tambah Evaluasi' }).click();
-        await expect(page.locator('#form-evaluasi-kinerja').getByText('Perencanaan (20%)')).toBeVisible();
-        await expect(page.getByText('Estimasi Skor Akhir')).toBeVisible();
-        await page.getByLabel('Perencanaan').fill('92');
-        await page.getByLabel('Catatan').fill(catatan);
+        await pilih.selectOption({ index: 1 });
+        await expect(page.getByText('Mata Pelajaran yang Diampu')).toBeVisible();
+        for (const [label, nilai] of [
+            ['Perencanaan Pembelajaran', '90'],
+            ['Pelaksanaan Pembelajaran', '90'],
+            ['Penilaian Hasil Belajar', '90'],
+            ['Pengembangan Profesional', '90'],
+            ['Kedisiplinan', '90'],
+        ]) {
+            await page.getByRole('spinbutton', { name: label }).fill(nilai);
+        }
+        await expect(page.getByTestId('nilai-akhir')).toContainText('90.0');
+        await page.getByPlaceholder('Catatan evaluasi dan rekomendasi pengembangan...').fill(catatan);
         await page.getByRole('button', { name: 'Simpan Evaluasi' }).click();
-        await expect(page.getByText(catatan)).toBeVisible();
-
-        const row = page.locator('tr', { hasText: catatan });
-        await row.getByRole('button', { name: /^Ubah / }).click();
-        await page.getByLabel('Catatan').fill(`${catatan}-Edit`);
-        await page.getByRole('button', { name: 'Simpan Perubahan' }).click();
-        await expect(page.getByText(`${catatan}-Edit`)).toBeVisible();
-
-        const editedRow = page.locator('tr', { hasText: `${catatan}-Edit` });
-        await editedRow.getByRole('button', { name: /^Hapus / }).click();
-        await expect(page.getByRole('heading', { name: 'Konfirmasi Hapus' })).toBeVisible();
-        await page.getByRole('button', { name: 'Hapus', exact: true }).click();
-        await expect(page.getByText(`${catatan}-Edit`)).not.toBeVisible();
+        await expect(page.getByText('Evaluasi kinerja berhasil disimpan')).toBeVisible();
+        await page.getByLabel('Cari nama guru, mapel, predikat, atau catatan').fill(catatan);
+        await expect(page.locator('tbody tr').first()).toContainText('Sangat Baik');
     });
 
     test('TC-10.2: Kepala Sekolah — Seluruh halaman monitoring tampil', async ({ page }) => {

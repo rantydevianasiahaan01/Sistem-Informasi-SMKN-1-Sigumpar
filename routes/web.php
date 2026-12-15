@@ -31,6 +31,7 @@ use App\Http\Controllers\Guru\InputNilaiController;
 use App\Http\Controllers\Guru\NilaiApiController;
 use App\Http\Controllers\Guru\PerangkatApiController;
 use App\Http\Controllers\Guru\PerangkatPembelajaranController;
+use App\Http\Controllers\Kepsek\KepsekApiController;
 use App\Http\Controllers\Kepsek\KepsekController;
 use App\Http\Controllers\Pimpinan\PimpinanApiController;
 use App\Http\Controllers\Profile\ProfileController;
@@ -395,18 +396,25 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/absensi-guru', [KepsekController::class, 'absensiGuru'])->name('kepsek.absensi-guru');
         Route::get('/absensi-siswa', [KepsekController::class, 'absensiSiswa'])->name('kepsek.absensi-siswa');
         Route::get('/perangkat-ajar', [KepsekController::class, 'perangkatAjar'])->name('kepsek.perangkat');
-        Route::post('/perangkat-ajar/{id}/review', [KepsekController::class, 'reviewPerangkat'])->name('kepsek.perangkat.review');
         Route::get('/evaluasi-kinerja', [KepsekController::class, 'evaluasiKinerja'])->name('kepsek.evaluasi');
         Route::get('/evaluasi-kinerja/template', [KepsekController::class, 'templateEvaluasi'])->name('kepsek.evaluasi.template');
         Route::post('/evaluasi-kinerja/import', [KepsekController::class, 'importEvaluasi'])->name('kepsek.evaluasi.import');
-        Route::post('/evaluasi-kinerja', [KepsekController::class, 'storeEvaluasi'])->name('kepsek.evaluasi.store');
-        Route::put('/evaluasi-kinerja/{id}', [KepsekController::class, 'updateEvaluasi'])->name('kepsek.evaluasi.update');
-        Route::delete('/evaluasi-kinerja/{id}', [KepsekController::class, 'destroyEvaluasi'])->name('kepsek.evaluasi.destroy');
         Route::get('/pkl', [KepsekController::class, 'pkl'])->name('kepsek.pkl');
         Route::get('/ukk', [KepsekController::class, 'ukk'])->name('kepsek.ukk');
         Route::get('/persetujuan-pengembalian', [KepsekController::class, 'persetujuanPengembalian'])->name('kepsek.pengembalian');
         Route::get('/persetujuan-pengembalian/{id}', [KepsekController::class, 'tinjauPengembalian'])->name('kepsek.pengembalian.tinjau');
         Route::get('/rekap-nilai-final', [KepsekController::class, 'rekapNilaiFinal'])->name('kepsek.rekap-nilai');
+
+        // API JSON Pemeriksaan Perangkat & Evaluasi Kinerja (daftar/berkas/review perangkat memakai WakaApiController).
+        Route::prefix('/api')->name('kepsek.api.')->group(function (): void {
+            Route::get('/perangkat', [WakaApiController::class, 'perangkat'])->name('perangkat');
+            Route::get('/perangkat/{id}/berkas', [WakaApiController::class, 'berkasPerangkat'])->name('perangkat.berkas');
+            Route::post('/perangkat/{id}/review', [WakaApiController::class, 'reviewPerangkat'])->name('perangkat.review');
+            Route::get('/perangkat/{id}/riwayat', [KepsekApiController::class, 'riwayatPerangkat'])->name('perangkat.riwayat');
+            Route::get('/evaluasi/guru', [KepsekApiController::class, 'guruEvaluasi'])->name('evaluasi.guru');
+            Route::get('/evaluasi', [KepsekApiController::class, 'evaluasi'])->name('evaluasi');
+            Route::post('/evaluasi', [KepsekApiController::class, 'simpanEvaluasi'])->name('evaluasi.simpan');
+        });
     });
 
     // API baca bersama Kepala Sekolah & Waka: rekap kelas/nilai (WaliApiController tanpa batas wali) dan absensi guru.
