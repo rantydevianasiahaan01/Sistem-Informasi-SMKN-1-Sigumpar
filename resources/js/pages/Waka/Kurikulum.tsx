@@ -273,7 +273,7 @@ export default function WakaKurikulum({ program, supervisi, pengampu, rekap }: P
                 <div className={`${kelasKartu} overflow-hidden`}>
                     <div className="px-6 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <h2 className="font-bold text-gray-800">Program Kerja &amp; Supervisi Guru</h2>
+                            <h2 className="font-bold text-gray-800">Program Kerja Kurikulum &amp; Supervisi Guru</h2>
                             <p className="text-xs text-gray-400 mt-0.5">Kelola program kerja kurikulum dan catatan supervisi pembelajaran guru</p>
                         </div>
                         {activeTab === 'program' ? (
