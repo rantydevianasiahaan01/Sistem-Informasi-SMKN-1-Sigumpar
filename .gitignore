@@ -1,7 +1,9 @@
 # ==========================================
-# DEPENDENCIES (Node.js)
+# DEPENDENCIES (Node.js & PHP/Composer)
 # ==========================================
 node_modules/
+/vendor/
+/auth.json
 dist
 .git
 .pnp
@@ -9,6 +11,29 @@ dist
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# ==========================================
+# LARAVEL & VITE BUILD OUTPUTS
+# ==========================================
+/public/build/
+/public/hot
+/public/storage
+/public/fonts-manifest.dev.json
+/bootstrap/ssr/
+/storage/*.key
+/storage/pail
+/storage/logs/*.log
+!/storage/logs/.gitkeep
+/storage/framework/cache/data/*
+!/storage/framework/cache/data/.gitkeep
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitkeep
+/storage/framework/views/*
+!/storage/framework/views/.gitkeep
+_ide_helper.php
+.phpactor.json
+Homestead.json
+Homestead.yaml
 
 # ==========================================
 # BUILD OUTPUTS (TypeScript / React)
@@ -53,6 +78,8 @@ postgres-data/
 # ==========================================
 coverage/
 .nyc_output/
+.phpunit.result.cache
+/.phpunit.cache/
 
 # ==========================================
 # OS & EDITOR FILES
@@ -68,6 +95,11 @@ Thumbs.db
 # VS Code, IntelliJ, dsb.
 .vscode/
 .idea/
+/.nova
+/.zed
+/.fleet
+/.cursor/
+/.codex
 *.suo
 *.ntvs*
 *.njsproj
@@ -110,3 +142,11 @@ uploads/*
 
 # Bukti uji database v2 (log hasil pengujian Sprint 3) tetap disimpan
 !database/v2/uji/bukti/*.log
+
+.test-ui/node_modules/
+.test-ui/playwright-report/
+.test-ui/test-results/
+
+# Legacy source & models node_modules
+_legacy_source/
+.delcom-models/node_modules/
