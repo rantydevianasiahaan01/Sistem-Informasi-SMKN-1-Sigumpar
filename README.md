@@ -17,7 +17,9 @@ dirender lewat Inertia. Struktur `app/` mengikuti Clean Architecture
 docker compose up -d --build
 ```
 
-Compose menjalankan dua container: `db` (PostgreSQL 16) dan `app` (Laravel).
+Compose hanya menjalankan container `app` (Laravel). PostgreSQL **tidak** dibuat
+di dalam Compose; aplikasi terhubung ke database eksternal memakai `DB_*` dari
+`.env` (default `host.docker.internal:5432` lewat `extra_hosts`).
 Saat `app` mulai, `docker/entrypoint.sh` otomatis menunggu database, membuat
 tabel (`.delcom-models`, `db:sync`), mengisi data master (`db:seed`), lalu
 membuat akun demo (`DemoUserSeeder`).
@@ -25,9 +27,10 @@ membuat akun demo (`DemoUserSeeder`).
 | Alamat | Keterangan |
 | --- | --- |
 | http://localhost:7101 | Aplikasi (halaman login di `/login`) |
-| localhost:5432 | PostgreSQL (`pkm_smkn1sigumpar`, user `postgres`) |
 
-Port aplikasi dan database bisa diubah lewat `APP_PORT` dan `DB_PORT`.
+Port aplikasi bisa diubah lewat `APP_PORT`, sedangkan koneksi database lewat
+`DB_HOST_DOCKER` (default `host.docker.internal`), `DB_PORT`, `DB_DATABASE`,
+`DB_USERNAME`, dan `DB_PASSWORD`.
 Matikan seed otomatis dengan `AUTO_SEED=false` dan akun demo dengan `SEED_DEMO=false`.
 
 ### Akun demo

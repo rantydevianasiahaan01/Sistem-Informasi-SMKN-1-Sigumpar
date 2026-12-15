@@ -3,7 +3,7 @@ set -eu
 
 PORT="${APP_PORT:-7101}"
 
-echo "Menunggu PostgreSQL di ${DB_HOST:-db}:${DB_PORT:-5432}..."
+echo "Menunggu PostgreSQL di ${DB_HOST:-host.docker.internal}:${DB_PORT:-5432}..."
 until php -r "try { new PDO('pgsql:host=' . getenv('DB_HOST') . ';port=' . (getenv('DB_PORT') ?: '5432') . ';dbname=' . getenv('DB_DATABASE'), getenv('DB_USERNAME'), getenv('DB_PASSWORD')); exit(0); } catch (Throwable \$e) { exit(1); }"; do
     sleep 2
 done

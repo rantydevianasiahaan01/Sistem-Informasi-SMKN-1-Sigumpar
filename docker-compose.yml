@@ -1,24 +1,4 @@
 services:
-  db:
-    image: postgres:16-alpine
-    container_name: smkn1sigumpar-db
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${DB_DATABASE:-pkm_smkn1sigumpar}
-      POSTGRES_USER: ${DB_USERNAME:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
-    ports:
-      - "${DB_PORT:-5432}:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_DATABASE:-pkm_smkn1sigumpar}"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-    networks:
-      - delcom-external-network
-
   app:
     build:
       context: .
@@ -27,11 +7,10 @@ services:
         APP_PORT: ${APP_PORT:-7101}
     container_name: smkn1sigumpar-app
     restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
     ports:
       - "${APP_PORT:-7101}:${APP_PORT:-7101}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       APP_NAME: ${APP_NAME:-Sistem Informasi SMKN 1 Sigumpar}
       APP_ENV: ${APP_ENV:-local}
@@ -40,14 +19,14 @@ services:
       APP_PORT: ${APP_PORT:-7101}
       APP_URL: http://localhost:${APP_PORT:-7101}
       DB_CONNECTION: pgsql
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_DATABASE: ${DB_DATABASE:-pkm_smkn1sigumpar}
-      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_HOST: ${DB_HOST_DOCKER:-host.docker.internal}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_DATABASE: ${DB_DATABASE:-pkm_smkn1sigumpar_v2}
+      DB_USERNAME: ${DB_USERNAME:-u_pkm_smkn1sigumpar}
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       # Variabel untuk .delcom-models (Sequelize db:sync & db:seed)
-      DB_NAME: ${DB_DATABASE:-pkm_smkn1sigumpar}
-      DB_USER: ${DB_USERNAME:-postgres}
+      DB_NAME: ${DB_DATABASE:-pkm_smkn1sigumpar_v2}
+      DB_USER: ${DB_USERNAME:-u_pkm_smkn1sigumpar}
       SESSION_DRIVER: database
       CACHE_STORE: database
       QUEUE_CONNECTION: database
@@ -65,7 +44,6 @@ services:
       - delcom-external-network
 
 volumes:
-  pgdata:
   storage_public:
 
 networks:
