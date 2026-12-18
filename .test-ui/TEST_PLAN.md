@@ -1,111 +1,99 @@
-# Rencana Pengujian UI (Playwright Test Plan) — Sistem Informasi SMKN 1 Sigumpar
+# TEST PLAN UI — PLAYWRIGHT (BB-UI-001 s/d BB-UI-093)
 
-Dokumen ini berisi rencana pengujian antarmuka pengguna (*end-to-end UI testing*) menggunakan **Playwright** untuk seluruh modul dan peran pada aplikasi **Sistem Informasi SMKN 1 Sigumpar** (Laravel + Inertia.js + React + TypeScript).
+Dokumen ini memetakan seluruh 93 test case pada sheet **`Test Case UI`** (`Test_Case_SQA_SMKN1_Sigumpar_Unified_Execution_v1.xlsx`) ke file spesifikasi Playwright di `.test-ui/tests/`.
 
-## Konfigurasi Lingkungan Uji
-- **Base URL**: `http://localhost:7101` (mengikuti `.env` `APP_PORT`)
-- **Direktori Pengujian**: `.test-ui/`
-- **Akun Demo** (`DemoUserSeeder`, password default: `Sigumpar#2026`):
-  - `tu.demo` (Tata Usaha)
-  - `kepsek.demo` (Kepala Sekolah)
-  - `waka.demo` (Wakil Kepala Sekolah)
-  - `guru.demo` (Guru Mata Pelajaran)
-  - `walikelas.demo` (Wali Kelas)
-  - `bk.demo` (Bimbingan Konseling)
-  - `pramuka.demo` (Pembina Pramuka)
-  - `vokasi.demo` (Vokasi)
-
----
-
-## Daftar Test Suite & Test Case
-
-### TS-01: Autentikasi, Profil, & Hak Akses Peran (`tests/01-auth-profile.spec.ts`)
-| ID | Nama Test Case | Peran | Langkah Pengujian | Hasil yang Diharapkan |
-|----|----------------|-------|-------------------|-----------------------|
-| TC-01.1 | Render halaman Login & toggle password | Guest | Buka `/login`, klik tombol tampilkan/sembunyikan password | Form username & password tampil, tipe input berubah antara `password` dan `text` |
-| TC-01.2 | Login dengan kredensial salah | Guest | Isi username/password salah, klik `Masuk` | Tetap di `/login` dan tampil pesan error |
-| TC-01.3 | Login berhasil per peran & redirect ke Dashboard | `tu.demo` | Isi `tu.demo` + password benar, klik `Masuk` | Redirect ke `/`, tampil sidebar `#1C5891` dan menu Tata Usaha |
-| TC-01.4 | Proteksi otorisasi lintas peran | `guru.demo` | Login sebagai `guru.demo`, navigasi langsung ke `/academic/tahun-ajaran` | Akses ditolak (status `403` / halaman error otorisasi) |
-| TC-01.5 | Halaman Profil & aksi Logout | `tu.demo` | Buka `/profile`, verifikasi informasi akun, klik tombol Logout di sidebar | Informasi profil tampil lengkap; setelah logout kembali ke `/login` |
-
-### TS-02: Dashboard, Sidebar, & Pengumuman (`tests/02-dashboard.spec.ts`)
-| ID | Nama Test Case | Peran | Langkah Pengujian | Hasil yang Diharapkan |
-|----|----------------|-------|-------------------|-----------------------|
-| TC-02.1 | Tampilan ringkasan Dashboard & daftar pengumuman | `tu.demo` | Login ke `/`, periksa kartu info pengguna dan daftar pengumuman | Kartu profil dan daftar pengumuman tampil tanpa error konsol |
-| TC-02.2 | Collapse/expand grup menu & penanda aktif | `vokasi.demo` | Login sebagai `vokasi.demo`, klik grup `Vokasi` -> `PKL` -> `Pelaporan Lokasi PKL` | Grup dan sub-grup terbuka serta item aktif ditandai |
-
-### TS-03: Tata Usaha — Data Master Akademik (`tests/03-tu-master.spec.ts`)
-| ID | Nama Test Case | Peran | Langkah Pengujian | Hasil yang Diharapkan |
-|----|----------------|-------|-------------------|-----------------------|
-| TC-03.1 | CRUD Tahun Ajaran dengan modal biru & hapus modal merah | `tu.demo` | Buka `/academic/tahun-ajaran`, klik `+ Tambah Tahun Ajaran`, isi label & simpan, klik Ubah, klik Hapus & konfirmasi | Data berhasil ditambah, diubah, dan dihapus; modal header biru/merah & footer abu-abu tampil |
-| TC-03.2 | Data Kelas & bilah Impor Massal | `tu.demo` | Buka `/academic/kelas`, periksa tautan Template Excel/JSON, uji modal Tambah Kelas, Ubah, dan Hapus | Bilah impor massal dan CRUD modal berfungsi normal |
-| TC-03.3 | Mata Pelajaran & bilah Impor Massal | `tu.demo` | Buka `/academic/mapel`, periksa template Excel/JSON, uji modal Tambah Mapel, Ubah, dan Hapus | Data mapel berhasil ditambah, diubah, dan dihapus |
-| TC-03.4 | Data Guru, pencarian, & bilah Impor Massal | `tu.demo` | Buka `/academic/guru`, uji input pencarian, periksa template Excel/JSON, uji modal Tambah Guru, Ubah, dan Hapus | Filter pencarian & CRUD guru berjalan sesuai |
-| TC-03.5 | Data Siswa, pencarian, & bilah Impor Massal | `tu.demo` | Buka `/academic/siswa`, uji input pencarian, periksa template Excel/JSON, uji modal Tambah Siswa, Ubah, dan Hapus | Filter pencarian & CRUD siswa berjalan sesuai |
-
-### TS-04: Tata Usaha — Operasional & Jadwal (`tests/04-tu-operasional.spec.ts`)
-| ID | Nama Test Case | Peran | Langkah Pengujian | Hasil yang Diharapkan |
-|----|----------------|-------|-------------------|-----------------------|
-| TC-04.1 | Pengumuman CRUD via modal | `tu.demo` | Buka `/academic/pengumuman`, tambah pengumuman baru, ubah, dan hapus | Pengumuman tersimpan, diperbarui, dan terhapus |
-| TC-04.2 | Arsip Surat & `FileUploadField` di modal | `tu.demo` | Buka `/academic/arsip-surat`, klik tombol unggah | Modal tampil dengan tombol `Pilih File` yang jelas (bukan `Choose File` polos) |
-| TC-04.3 | Jadwal Mengajar & Pengampu (Impor Excel & Modal) | `tu.demo` | Buka `/academic/jadwal`, verifikasi bilah impor `pengampu` & `jadwal`, buka modal Tambah Pengampu dan Tambah Jadwal | Kedua bilah impor dan kedua modal tampil dan dapat ditutup |
-| TC-04.4 | Jadwal Piket (Impor Excel & Modal) | `tu.demo` | Buka `/academic/piket`, verifikasi bilah impor Excel/JSON, buka modal Tambah Jadwal Piket | Bilah impor & modal piket berfungsi |
-| TC-04.5 | Jadwal Upacara via modal | `tu.demo` | Buka `/academic/upacara`, buka modal Tambah Jadwal Upacara | Modal tampil dengan header biru dan footer abu-abu |
-
-### TS-05: Guru Mata Pelajaran (`tests/05-guru-mapel.spec.ts`)
-| ID | Nama Test Case | Peran | Langkah Pengujian | Hasil yang Diharapkan |
-|----|----------------|-------|-------------------|-----------------------|
-| TC-05.1 | Input Nilai Siswa (Impor Excel/JSON & Modal Input) | `guru.demo` | Buka `/input-nilai`, cek bilah impor massal Excel/JSON, klik `Input` pada siswa, isi nilai & simpan | Modal nilai terbuka, nilai tersimpan & skor akhir terhitung |
-| TC-05.2 | Bobot Penilaian & Konversi Perilaku | `guru.demo` | Klik tab `Bobot & Konversi Perilaku`, ubah nilai bobot/konversi & simpan | Pesan sukses tampil |
-| TC-05.3 | Penilaian Harian (Modal & Impor Excel/JSON) | `guru.demo` | Klik tab `Penilaian Harian`, cek bilah impor massal Excel/JSON, klik `Tambah Penilaian Harian`, isi modal & simpan | Modal penilaian harian terbuka dan data tersimpan di riwayat |
-| TC-05.4 | Absensi Siswa, Absensi Guru, & Perangkat Pembelajaran | `guru.demo` | Buka `/absensi-siswa`, `/absensi-guru`, `/perangkat-pembelajaran` | Ketiga halaman tampil tanpa error |
-
-### TS-06: Wali Kelas (`tests/06-wali-kelas.spec.ts`)
-| ID | Nama Test Case | Peran | Langkah Pengujian | Hasil yang Diharapkan |
-|----|----------------|-------|-------------------|-----------------------|
-| TC-06.1 | Presensi Harian Kelas (Modal & Impor Excel/JSON) | `walikelas.demo` | Buka `/wali/absensi-siswa`, cek bilah impor massal, klik `Catat Presensi Harian`, ubah status & simpan | Modal presensi terbuka, perubahan tersimpan ke tabel |
-| TC-06.2 | Rekap Nilai Kelas Perwalian | `walikelas.demo` | Buka `/wali/rekap-nilai` | Tabel rekap nilai tampil |
-| TC-06.3 | Parenting, Kebersihan Kelas, & Refleksi | `walikelas.demo` | Buka `/wali/parenting`, `/wali/kebersihan-kelas`, `/wali/refleksi` dan cek tombol/modal tambah | Seluruh halaman & modal tambah tampil |
-
-### TS-07: Bimbingan Konseling (`tests/07-bk.spec.ts`)
-| ID | Nama Test Case | Peran | Langkah Pengujian | Hasil yang Diharapkan |
-|----|----------------|-------|-------------------|-----------------------|
-| TC-07.1 | Pemanggilan Orang Tua | `bk.demo` | Buka `/bk/pemanggilan` | Halaman & daftar pemanggilan tampil |
-| TC-07.2 | Pendampingan & Pembinaan Orang Tua | `bk.demo` | Buka `/bk/pendampingan` | Halaman & daftar pendampingan tampil |
-| TC-07.3 | Pengembalian Siswa ke Orang Tua | `bk.demo` | Buka `/bk/pengembalian` | Halaman & form pengajuan pengembalian tampil |
-
-### TS-08: Pembina Pramuka (`tests/08-pramuka.spec.ts`)
-| ID | Nama Test Case | Peran | Langkah Pengujian | Hasil yang Diharapkan |
-|----|----------------|-------|-------------------|-----------------------|
-| TC-08.1 | Absensi Pramuka | `pramuka.demo` | Buka `/vocational/absensi` | Daftar siswa/regu & tombol simpan tampil |
-| TC-08.2 | Silabus & Laporan Kegiatan Pramuka via modal | `pramuka.demo` | Buka `/pramuka/silabus` dan `/pramuka/laporan`, buka modal tambah | Modal tambah silabus & laporan tampil |
-
-### TS-09: Koordinator Vokasi — PKL & UKK (`tests/09-vokasi.spec.ts`)
-| ID | Nama Test Case | Peran | Langkah Pengujian | Hasil yang Diharapkan |
-|----|----------------|-------|-------------------|-----------------------|
-| TC-09.1 | Seluruh menu PKL | `vokasi.demo` | Buka `/vokasi/lokasi-pkl`, `/vokasi/progres-pkl`, `/vokasi/nilai-pkl`, `/vokasi/perpindahan-pkl` | Keempat halaman PKL tampil tanpa error |
-| TC-09.2 | Seluruh menu UKK | `vokasi.demo` | Buka `/vokasi/soal-ukk`, `/vokasi/progres-ukk`, `/vokasi/nilai-ukk`, `/vokasi/sertifikat-ukk` | Keempat halaman UKK tampil tanpa error |
-
-### TS-10: Kepala Sekolah & Wakil Kepala Sekolah (`tests/10-kepsek-waka.spec.ts`)
-| ID | Nama Test Case | Peran | Langkah Pengujian | Hasil yang Diharapkan |
-|----|----------------|-------|-------------------|-----------------------|
-| TC-10.1 | Evaluasi Kinerja Guru (Impor Excel, Modal Tambah/Ubah/Hapus) | `kepsek.demo` | Buka `/kepsek/evaluasi-kinerja`, cek bilah impor massal, tambah evaluasi via modal (dengan 5 label bobot & estimasi skor), ubah evaluasi, dan hapus evaluasi | Seluruh siklus CRUD modal & bilah impor berjalan normal |
-| TC-10.2 | Menu monitoring Kepala Sekolah lainnya | `kepsek.demo` | Buka `/kepsek/absensi-guru`, `/kepsek/absensi-siswa`, `/kepsek/perangkat-ajar`, `/kepsek/pkl`, `/kepsek/ukk`, `/kepsek/persetujuan-pengembalian`, `/kepsek/rekap-nilai-final` | Seluruh halaman tampil tanpa error |
-| TC-10.3 | Waka Kurikulum & Supervisi Guru (2 Tab + Modal CRUD) | `waka.demo` | Buka `/waka/kurikulum`, tambah/ubah/hapus pada tab `Program Kerja`, pindah ke tab `Supervisi Guru`, tambah/ubah/hapus supervisi | Kedua tab dan tombol `Ubah` & `Hapus` berfungsi pada masing-masing tab |
-| TC-10.4 | Menu monitoring Waka Sekolah lainnya | `waka.demo` | Buka `/waka/jadwal`, `/waka/absensi-guru`, `/waka/perangkat`, `/waka/parenting` | Seluruh halaman tampil tanpa error |
-
-
----
-
-## Pemetaan dengan Dokumen Uji Resmi `.docs/testing-plans.xlsx` (`QA-TC-001`)
-
-| Test Suite Playwright | Pemetaan Sheet `TC_Web` / `TC_Sistem_Internal` | Kebutuhan RTM Terkait |
-|-----------------------|------------------------------------------------|-----------------------|
-| `TS-01` (`01-auth-profile.spec.ts`) | `TC-16-01a` s.d. `TC-16-05a`, `TC-S6-HA-01` s.d. `TC-S6-HA-04` | `NFR-01`, `NFR-02` |
-| `TS-02` (`02-dashboard.spec.ts`) | `TC-16-03a`, navigasi sidebar & breadcrumb | `NFR-02` |
-| `TS-03` & `TS-04` (`03-tu-master`, `04-tu-operasional`) | Master Akademik, `TC-08-03a` (Arsip), Jadwal & Piket | `NFR-04` |
-| `TS-05` (`05-guru-mapel.spec.ts`) | `TC-05-*` (Input Nilai, Harian, Bobot, Konversi Perilaku) | `REQ-001`, `REQ-002`, `REQ-004`, `REQ-005` |
-| `TS-06` (`06-wali-kelas.spec.ts`) | `TC-05-19a` (Rekap Nilai), Presensi Harian, Parenting, Kebersihan, Refleksi | `REQ-001`, `REQ-005` |
-| `TS-07` (`07-bk.spec.ts`) | `TC-01-*` (Pemanggilan), `TC-02-*` (Pendampingan), `TC-03-*` (Pengembalian), `TC-BK-*` | `REQ-009` s.d. `REQ-016` |
-| `TS-08` & `TS-09` (`08-pramuka`, `09-vokasi`) | `TC-06-01a` s.d. `TC-06-08a` (Riwayat & Perpindahan PKL), UKK, Pramuka | `REQ-007` |
-| `TS-10` (`10-kepsek-waka.spec.ts`) | `TC-09-01a` s.d. `TC-09-11a` (Persetujuan Kepsek), Evaluasi Kinerja, Kurikulum & Supervisi | `REQ-013`, `REQ-016`, `NFR-02` |
+| Test Case ID | AC-ID | Modul | File Spec | Skenario Pengujian |
+| :--- | :--- | :--- | :--- | :--- |
+| BB-UI-001 | AC-05-01 | Input Nilai | `tests/01-input-nilai.spec.ts` | Daftar mapel/kelas terbatas pada pengampu guru yang login |
+| BB-UI-002 | AC-05-02 | Input Nilai | `tests/01-input-nilai.spec.ts` | Urutan kolom Nilai Akademik dan pemisahan tab Penilaian Harian |
+| BB-UI-003 | AC-05-03 | Input Nilai | `tests/01-input-nilai.spec.ts` | Menambah lebih dari satu penilaian harian dan memeriksa nomor otomatis |
+| BB-UI-004 | AC-05-04 | Input Nilai | `tests/01-input-nilai.spec.ts` | Empty state saat belum ada penilaian harian |
+| BB-UI-005 | AC-05-05 | Input Nilai | `tests/01-input-nilai.spec.ts` | Rata-rata Harian hanya menghitung penilaian yang diikuti siswa |
+| BB-UI-006 | AC-05-06 | Input Nilai | `tests/01-input-nilai.spec.ts` | Membuat dan mengubah nilai serta metadata penilaian harian |
+| BB-UI-007 | AC-05-07 | Input Nilai | `tests/01-input-nilai.spec.ts` | Konfirmasi hapus penilaian harian dan konsistensi nomor kolom |
+| BB-UI-008 | AC-05-08 | Input Nilai | `tests/01-input-nilai.spec.ts` | Validasi batas nilai 0 dan 100 serta penolakan -1 dan 101 |
+| BB-UI-009 | AC-05-09 | Input Nilai | `tests/01-input-nilai.spec.ts` | Nilai komponen kosong ditampilkan sebagai tanda pisah dan bukan nol |
+| BB-UI-010 | AC-05-10 | Input Nilai | `tests/01-input-nilai.spec.ts` | Memilih predikat Nilai Perilaku A sampai E |
+| BB-UI-011 | AC-05-11 | Input Nilai | `tests/01-input-nilai.spec.ts` | Nilai Perilaku baru dihitung setelah lima nilai konversi A–E lengkap |
+| BB-UI-012 | AC-05-12 | Input Nilai | `tests/01-input-nilai.spec.ts` | Konversi A–E wajib lengkap dan berurutan |
+| BB-UI-013 | AC-05-13 | Input Nilai | `tests/01-input-nilai.spec.ts` | Total bobot 100 diterima dan total selain 100 ditolak |
+| BB-UI-014 | AC-05-14 | Input Nilai | `tests/01-input-nilai.spec.ts` | Bobot default digunakan saat belum ada konfigurasi tersimpan |
+| BB-UI-015 | AC-05-15 | Input Nilai | `tests/01-input-nilai.spec.ts` | Nilai Akhir sesuai formula bobot aktif, komponen terisi dan pembulatan dua desimal |
+| BB-UI-016 | AC-05-16 | Input Nilai | `tests/01-input-nilai.spec.ts` | Nilai tetap ada setelah reload dan login ulang |
+| BB-UI-017 | AC-05-17 | Input Nilai | `tests/01-input-nilai.spec.ts` | Riwayat Input Nilai menunjukkan jumlah perubahan dan waktu terakhir per siswa |
+| BB-UI-018 | AC-05-18 | Input Nilai | `tests/01-input-nilai.spec.ts` | Hanya guru pemilik mapel-kelas yang dapat membuka dan mengubah nilai |
+| BB-UI-019 | AC-05-19 | Input Nilai | `tests/01-input-nilai.spec.ts` | Rekap Wali Kelas menampilkan Harian, Perilaku dan nilai kosong sebagai tanda pisah |
+| BB-UI-020 | AC-BK-01 | BK Umum | `tests/02-bk-umum-ortu.spec.ts` | Tidak ada tombol/aksi hapus pada data BK dan arsip surat |
+| BB-UI-021 | AC-BK-02 | BK Umum | `tests/02-bk-umum-ortu.spec.ts` | Upload lampiran menerima PDF/JPG/PNG sampai 5 MB dan menolak file tidak valid |
+| BB-UI-022 | AC-BK-03 | BK Umum | `tests/02-bk-umum-ortu.spec.ts` | Lampiran hanya dapat dibuka oleh pengguna terautentikasi dan berhak |
+| BB-UI-023 | AC-BK-04 | BK Umum | `tests/02-bk-umum-ortu.spec.ts` | Perubahan data BK menghasilkan jejak audit yang dapat diverifikasi |
+| BB-UI-024 | AC-BK-05 | BK Umum | `tests/02-bk-umum-ortu.spec.ts` | Kepala Sekolah dapat meninjau pengajuan, tetapi dibatasi dari data BK lain |
+| BB-UI-025 | AC-BK-06 | BK Umum | `tests/02-bk-umum-ortu.spec.ts` | Wali Kelas dan Waka tidak dapat membuka menu atau data BK |
+| BB-UI-026 | AC-BK-07 | BK Umum | `tests/02-bk-umum-ortu.spec.ts` | Menu dan halaman riwayat BK hanya tampil untuk Guru BK |
+| BB-UI-027 | AC-BK-08 | BK Umum | `tests/02-bk-umum-ortu.spec.ts` | Kartu jumlah status BK mengikuti data server dan filter yang diterapkan |
+| BB-UI-028 | AC-01-01 | BK: Pemanggilan Orang Tua | `tests/03-bk-pemanggilan.spec.ts` | Hanya Guru BK dapat membuat pencatatan pemanggilan orang tua |
+| BB-UI-029 | AC-01-02 | BK: Pemanggilan Orang Tua | `tests/03-bk-pemanggilan.spec.ts` | Memilih kelas dan siswa menampilkan profil serta data orang tua/wali |
+| BB-UI-030 | AC-01-03 | BK: Pemanggilan Orang Tua | `tests/03-bk-pemanggilan.spec.ts` | Validasi isian wajib dan keterkaitan orang tua dengan siswa |
+| BB-UI-031 | AC-01-04 | BK: Pemanggilan Orang Tua | `tests/03-bk-pemanggilan.spec.ts` | Pemanggilan baru tersimpan dengan status Dijadwalkan dan muncul di riwayat |
+| BB-UI-032 | AC-01-05 | BK: Pemanggilan Orang Tua | `tests/03-bk-pemanggilan.spec.ts` | Transisi status pemanggilan mengikuti alur yang diizinkan |
+| BB-UI-033 | AC-01-06 | BK: Pemanggilan Orang Tua | `tests/03-bk-pemanggilan.spec.ts` | Tanggal baru wajib saat Dijadwal Ulang dan hasil wajib saat Selesai |
+| BB-UI-034 | AC-01-07 | BK: Pemanggilan Orang Tua | `tests/03-bk-pemanggilan.spec.ts` | Record pemanggilan Selesai terkunci dari perubahan berikutnya |
+| BB-UI-035 | AC-01-08 | BK: Pemanggilan Orang Tua | `tests/03-bk-pemanggilan.spec.ts` | Filter dan pencarian riwayat pemanggilan |
+| BB-UI-036 | AC-01-09 | BK: Pemanggilan Orang Tua | `tests/03-bk-pemanggilan.spec.ts` | Validasi batas panjang nomor surat manual maksimum 60 karakter |
+| BB-UI-037 | AC-02-01 | BK: Pendampingan & Pembinaan Ortu | `tests/04-bk-pendampingan.spec.ts` | Hanya Guru BK dapat membuat catatan pendampingan |
+| BB-UI-038 | AC-02-02 | BK: Pendampingan & Pembinaan Ortu | `tests/04-bk-pendampingan.spec.ts` | Mencatat seluruh field pendampingan/pembinaan orang tua |
+| BB-UI-039 | AC-02-03 | BK: Pendampingan & Pembinaan Ortu | `tests/04-bk-pendampingan.spec.ts` | Validasi siswa, jenis, tanggal dan topik sebagai field wajib |
+| BB-UI-040 | AC-02-04 | BK: Pendampingan & Pembinaan Ortu | `tests/04-bk-pendampingan.spec.ts` | Nomor sesi otomatis berdasarkan siswa dan jenis kegiatan |
+| BB-UI-041 | AC-02-05 | BK: Pendampingan & Pembinaan Ortu | `tests/04-bk-pendampingan.spec.ts` | Status awal Masih Berjalan dan penyelesaian mewajibkan hasil |
+| BB-UI-042 | AC-02-06 | BK: Pendampingan & Pembinaan Ortu | `tests/04-bk-pendampingan.spec.ts` | Pendampingan Selesai tidak dapat diubah kembali |
+| BB-UI-043 | AC-02-07 | BK: Pendampingan & Pembinaan Ortu | `tests/04-bk-pendampingan.spec.ts` | Filter status dan pencarian nama pada riwayat pendampingan |
+| BB-UI-044 | AC-03-01 | BK: Pengembalian Siswa | `tests/05-bk-pengembalian.spec.ts` | Hanya Guru BK dapat mengajukan pengembalian siswa |
+| BB-UI-045 | AC-03-02 | BK: Pengembalian Siswa | `tests/05-bk-pengembalian.spec.ts` | Validasi pengajuan Sementara dan Permanen sesuai field kondisional |
+| BB-UI-046 | AC-03-03 | BK: Pengembalian Siswa | `tests/05-bk-pengembalian.spec.ts` | Pengajuan baru berstatus Diajukan dan menunggu keputusan |
+| BB-UI-047 | AC-03-04 | BK: Pengembalian Siswa | `tests/05-bk-pengembalian.spec.ts` | Mencegah pengajuan kedua saat pengajuan pertama masih aktif |
+| BB-UI-048 | AC-03-05 | BK: Pengembalian Siswa | `tests/05-bk-pengembalian.spec.ts` | Pengajuan hanya dapat diubah saat berstatus Diajukan |
+| BB-UI-049 | AC-03-06 | BK: Pengembalian Siswa | `tests/05-bk-pengembalian.spec.ts` | Form pengajuan tidak menampilkan tombol Cetak Surat |
+| BB-UI-050 | AC-03-07 | BK: Pengembalian Siswa | `tests/05-bk-pengembalian.spec.ts` | Riwayat pengembalian menampilkan status, jumlah, warna dan filter |
+| BB-UI-051 | AC-03-08 | BK: Pengembalian Siswa | `tests/05-bk-pengembalian.spec.ts` | Panel detail berubah sesuai status pengajuan |
+| BB-UI-052 | AC-03-09 | BK: Pengembalian Siswa | `tests/05-bk-pengembalian.spec.ts` | Riwayat pengajuan menampilkan kronologi, pelaku dan waktu |
+| BB-UI-053 | AC-03-10 | BK: Pengembalian Siswa | `tests/05-bk-pengembalian.spec.ts` | Tombol Selesai hanya aktif setelah pengajuan Disetujui |
+| BB-UI-054 | AC-09-01 | BK: Persetujuan Kepala Sekolah | `tests/06-bk-persetujuan-kepsek.spec.ts` | Menu Persetujuan Pengembalian hanya tampil untuk Kepala Sekolah |
+| BB-UI-055 | AC-09-02 | BK: Persetujuan Kepala Sekolah | `tests/06-bk-persetujuan-kepsek.spec.ts` | Daftar approval default menampilkan status Diajukan dan jumlah menunggu |
+| BB-UI-056 | AC-09-03 | BK: Persetujuan Kepala Sekolah | `tests/06-bk-persetujuan-kepsek.spec.ts` | Halaman Tinjau menampilkan siswa, pengajuan, riwayat BK dan lampiran |
+| BB-UI-057 | AC-09-04 | BK: Persetujuan Kepala Sekolah | `tests/06-bk-persetujuan-kepsek.spec.ts` | Kepala Sekolah dapat menyetujui pengajuan dan jejak keputusan tercatat |
+| BB-UI-058 | AC-09-05 | BK: Persetujuan Kepala Sekolah | `tests/06-bk-persetujuan-kepsek.spec.ts` | Penolakan pengajuan mewajibkan catatan penolakan |
+| BB-UI-059 | AC-09-06 | BK: Persetujuan Kepala Sekolah | `tests/06-bk-persetujuan-kepsek.spec.ts` | Pengajuan yang sudah diputuskan tidak dapat diputuskan ulang |
+| BB-UI-060 | AC-09-07 | BK: Persetujuan Kepala Sekolah | `tests/06-bk-persetujuan-kepsek.spec.ts` | Role Waka, BK dan role lain tidak dapat menyetujui/menolak |
+| BB-UI-061 | AC-09-08 | BK: Persetujuan Kepala Sekolah | `tests/06-bk-persetujuan-kepsek.spec.ts` | Dampak keputusan untuk tipe Permanen dan Sementara |
+| BB-UI-062 | AC-09-09 | BK: Persetujuan Kepala Sekolah | `tests/06-bk-persetujuan-kepsek.spec.ts` | Daftar dan kartu jumlah diperbarui serta notifikasi sukses setelah persetujuan |
+| BB-UI-063 | AC-09-10 | BK: Persetujuan Kepala Sekolah | `tests/06-bk-persetujuan-kepsek.spec.ts` | Siswa Permanen tidak muncul pada input nilai, absensi dan pencarian BK tetapi riwayat lama tetap dapat dibuka |
+| BB-UI-064 | AC-09-11 | BK: Persetujuan Kepala Sekolah | `tests/06-bk-persetujuan-kepsek.spec.ts` | Akun pengaju tidak dapat memutuskan pengajuan yang sama |
+| BB-UI-065 | AC-08-01 | BK: Cetak Surat dari Template | `tests/07-bk-cetak-surat.spec.ts` | Pratinjau surat terisi otomatis dari data sumber BK |
+| BB-UI-066 | AC-08-02 | BK: Cetak Surat dari Template | `tests/07-bk-cetak-surat.spec.ts` | Pratinjau surat tidak menyimpan data dan tombol Cetak/Batal tersedia |
+| BB-UI-067 | AC-08-03 | BK: Cetak Surat dari Template | `tests/07-bk-cetak-surat.spec.ts` | Surat diterbitkan masuk arsip dan arsip bersifat read-only |
+| BB-UI-068 | AC-08-04 | BK: Cetak Surat dari Template | `tests/07-bk-cetak-surat.spec.ts` | Snapshot isi surat tidak ikut berubah ketika data sumber diubah |
+| BB-UI-069 | AC-08-05 | BK: Cetak Surat dari Template | `tests/07-bk-cetak-surat.spec.ts` | Surat pengembalian hanya dapat diterbitkan setelah persetujuan Kepala Sekolah |
+| BB-UI-070 | AC-08-06 | BK: Cetak Surat dari Template | `tests/07-bk-cetak-surat.spec.ts` | Hanya Guru BK dapat membuka pratinjau dan menerbitkan surat |
+| BB-UI-071 | AC-08-07 | BK: Cetak Surat dari Template | `tests/07-bk-cetak-surat.spec.ts` | Surat arsip dapat dibuka dan dicetak ulang dari detail |
+| BB-UI-072 | AC-08-08 | BK: Cetak Surat dari Template | `tests/07-bk-cetak-surat.spec.ts` | Nomor surat diisi manual dan tercetak sama dengan nilai input |
+| BB-UI-073 | AC-08-09 | BK: Cetak Surat dari Template | `tests/07-bk-cetak-surat.spec.ts` | Nomor surat duplikat ditolak lintas semua jenis surat BK |
+| BB-UI-074 | AC-08-10 | BK: Cetak Surat dari Template | `tests/07-bk-cetak-surat.spec.ts` | Cetak ulang mempertahankan nomor surat dan tidak membuat nomor baru |
+| BB-UI-075 | AC-06-01 | Riwayat Perpindahan Lokasi PKL | `tests/08-vokasi-pkl.spec.ts` | Halaman PKL menampilkan lokasi penempatan siswa saat ini |
+| BB-UI-076 | AC-06-02 | Riwayat Perpindahan Lokasi PKL | `tests/08-vokasi-pkl.spec.ts` | Riwayat perpindahan menampilkan tanggal, asal, tujuan, alasan dan penyetuju |
+| BB-UI-077 | AC-06-03 | Riwayat Perpindahan Lokasi PKL | `tests/08-vokasi-pkl.spec.ts` | Riwayat perpindahan bersifat read-only di UI |
+| BB-UI-078 | AC-06-04 | Riwayat Perpindahan Lokasi PKL | `tests/08-vokasi-pkl.spec.ts` | Menu dan tombol Sertifikat PKL tidak tersedia |
+| BB-UI-079 | AC-06-05 | Riwayat Perpindahan Lokasi PKL | `tests/08-vokasi-pkl.spec.ts` | Empty state riwayat perpindahan tampil tanpa error saat data kosong |
+| BB-UI-080 | AC-06-06 | Riwayat Perpindahan Lokasi PKL | `tests/08-vokasi-pkl.spec.ts` | Hak akses catat dan lihat riwayat perpindahan berdasarkan role |
+| BB-UI-081 | AC-06-07 | Riwayat Perpindahan Lokasi PKL | `tests/08-vokasi-pkl.spec.ts` | Mencatat perpindahan menghasilkan nomor otomatis dan lokasi saat ini mengikuti perpindahan terakhir |
+| BB-UI-082 | AC-06-08 | Riwayat Perpindahan Lokasi PKL | `tests/08-vokasi-pkl.spec.ts` | Lokasi yang telah memiliki riwayat perpindahan tidak dapat dihapus |
+| BB-UI-083 | AC-BK-09 | BK Umum | `tests/02-bk-umum-ortu.spec.ts` | Guru BK menambah data orang tua/wali dari form BK |
+| BB-UI-084 | AC-BK-10 | BK Umum | `tests/02-bk-umum-ortu.spec.ts` | Satu siswa dapat memiliki lebih dari satu orang tua/wali |
+| BB-UI-085 | AC-BK-11 | BK Umum | `tests/02-bk-umum-ortu.spec.ts` | Data orang tua tetap tersedia terpisah dari catatan BK |
+| BB-UI-086 | AC-BK-12 | BK Umum | `tests/02-bk-umum-ortu.spec.ts` | Dropdown orang tua hanya menampilkan orang tua milik siswa terpilih |
+| BB-UI-087 | AC-16-01 | Role Guru BK & Akun | `tests/09-role-keamanan-deploy.spec.ts` | Tata Usaha membuat akun guru dengan satu atau beberapa role termasuk BK |
+| BB-UI-088 | AC-16-02 | Role Guru BK & Akun | `tests/09-role-keamanan-deploy.spec.ts` | Akun baru dipaksa mengganti password pada login pertama |
+| BB-UI-089 | AC-16-03 | Role Guru BK & Akun | `tests/09-role-keamanan-deploy.spec.ts` | Sidebar hanya menampilkan menu role dan URL lintas role diblokir |
+| BB-UI-090 | AC-16-04 | Role Guru BK & Akun | `tests/09-role-keamanan-deploy.spec.ts` | Endpoint untuk role yang tidak berhak mengembalikan 403 |
+| BB-UI-091 | AC-17-03 | Keamanan Data | `tests/09-role-keamanan-deploy.spec.ts` | Access token memiliki TTL 15 menit dan mekanisme refresh ditinjau |
+| BB-UI-092 | AC-19-01 | Deployment | `tests/09-role-keamanan-deploy.spec.ts` | Sistem dapat dibuka dari jaringan sekolah |
+| BB-UI-093 | AC-01-09 | BK: Pemanggilan Orang Tua | `tests/03-bk-pemanggilan.spec.ts` | Nomor surat boleh dikosongkan sesuai keputusan KD-16 |

@@ -6,6 +6,6 @@
 :80 {
 	encode zstd gzip
 	reverse_proxy app:{$APP_PORT:7101} {
-		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-Proto http
 	}
 }
