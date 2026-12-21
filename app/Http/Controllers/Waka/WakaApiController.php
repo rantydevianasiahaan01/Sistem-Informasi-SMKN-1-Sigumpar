@@ -112,7 +112,7 @@ final class WakaApiController extends Controller
         return $this->kirimBerkas($request, self::teks($r->file_path), self::teks($r->file_name), self::teks($r->file_mime));
     }
 
-    /** POST /waka/api/perangkat/{id}/review {status, komentar?} — review perangkat oleh Waka. */
+    /** POST /waka/api/perangkat/{id}/review {status, komentar?} — review perangkat oleh Waka (atau Kepala Sekolah lewat /kepsek/api). */
     public function reviewPerangkat(Request $request, string $id): JsonResponse
     {
         $r = $this->baris('perangkat_pembelajaran', $id, 'Dokumen tidak ditemukan');
@@ -131,7 +131,8 @@ final class WakaApiController extends Controller
             'id' => (string) Str::uuid(),
             'perangkat_id' => $r->id,
             'reviewer_user_id' => $user->id,
-            'peran_reviewer' => 'waka-sekolah',
+            // Rute `kepsek.api.*` dipakai halaman Pemeriksaan Perangkat Kepala Sekolah.
+            'peran_reviewer' => $request->routeIs('kepsek.*') ? 'kepala-sekolah' : 'waka-sekolah',
             'status' => $status,
             'komentar' => $komentar,
             'created_at' => now(),

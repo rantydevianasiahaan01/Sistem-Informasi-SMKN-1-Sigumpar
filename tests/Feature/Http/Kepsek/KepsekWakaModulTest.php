@@ -51,55 +51,17 @@ final class KepsekWakaModulTest extends TestCase
             'tanggal_upload' => now(),
         ]);
 
-        // Tanpa tahun ajaran aktif
-        DB::table('tahun_ajaran')->update(['is_active' => false]);
-        $this->actingAs($kepsek)->post('/kepsek/evaluasi-kinerja', [])->assertRedirect()->assertSessionHas('error');
-
         $taId = (string) Str::uuid();
+        DB::table('tahun_ajaran')->update(['is_active' => false]);
         DB::table('tahun_ajaran')->insert(['id' => $taId, 'label' => '2026/2027 Kepsek', 'is_active' => true]);
 
+        // Halaman render-only; data lewat /kepsek/api (KepsekApiTest).
         $this->actingAs($kepsek)->get('/kepsek/absensi-guru')->assertOk();
         $this->actingAs($kepsek)->get('/kepsek/absensi-siswa')->assertOk();
-        $this->actingAs($kepsek)->get('/kepsek/perangkat-ajar')->assertOk();
-        $this->actingAs($kepsek)->post("/kepsek/perangkat-ajar/{$perangkatId}/review", [
-            'status' => 'disetujui',
-            'komentar' => 'Baik sekali',
-        ])->assertRedirect()->assertSessionHas('sukses');
-
-        $this->actingAs($kepsek)->post('/kepsek/evaluasi-kinerja', [
-            'guru_id' => $guruId,
-            'semester' => 'ganjil',
-            'perencanaan' => 90,
-            'pelaksanaan' => 88,
-            'penilaian' => 85,
-            'pengembangan' => 82,
-            'kedisiplinan' => 95,
-            'catatan' => 'Pertahankan',
-        ])->assertRedirect()->assertSessionHas('sukses');
-        $this->actingAs($kepsek)->get('/kepsek/evaluasi-kinerja')->assertOk();
-
-        $evaluasiId = (string) DB::table('evaluasi_guru')->where('guru_id', $guruId)->value('id');
-        $this->actingAs($kepsek)->put("/kepsek/evaluasi-kinerja/{$evaluasiId}", [
-            'semester' => 'genap',
-            'perencanaan' => 92,
-            'pelaksanaan' => 90,
-            'penilaian' => 88,
-            'pengembangan' => 86,
-            'kedisiplinan' => 94,
-            'catatan' => 'Ditingkatkan',
-        ])->assertRedirect()->assertSessionHas('sukses');
-        $notFoundId = (string) Str::uuid();
-        $this->actingAs($kepsek)->put("/kepsek/evaluasi-kinerja/{$notFoundId}", [
-            'semester' => 'genap',
-            'perencanaan' => 90,
-            'pelaksanaan' => 90,
-            'penilaian' => 90,
-            'pengembangan' => 90,
-            'kedisiplinan' => 90,
-        ])->assertRedirect()->assertSessionHas('error');
-
-        $this->actingAs($kepsek)->delete("/kepsek/evaluasi-kinerja/{$evaluasiId}")->assertRedirect()->assertSessionHas('sukses');
-        $this->actingAs($kepsek)->delete("/kepsek/evaluasi-kinerja/{$notFoundId}")->assertRedirect()->assertSessionHas('error');
+        $this->actingAs($kepsek)->get('/kepsek/perangkat-ajar')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('Kepsek/PerangkatAjar'));
+        $this->actingAs($kepsek)->get('/kepsek/evaluasi-kinerja')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('Kepsek/EvaluasiKinerja'));
 
         // Template & Impor Evaluasi Kinerja (Excel/JSON)
         $this->actingAs($kepsek)->get('/kepsek/evaluasi-kinerja/template?format=xlsx')->assertOk();

@@ -22,6 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libfreetype6-dev \
     libicu-dev \
     libjpeg62-turbo-dev \
+    libonig-dev \
     libpng-dev \
     libpq-dev \
     libzip-dev \
@@ -43,9 +44,14 @@ COPY --from=frontend /app/public/build ./public/build
 
 RUN npm --prefix /var/www/html/.delcom-models install --omit=dev --no-audit --no-fund \
     && cp -n .env.example .env || true \
+    && rm -f bootstrap/cache/*.php \
+    && php artisan package:discover --ansi \
     && chmod +x /var/www/html/docker/entrypoint.sh \
     && chmod -R ug+rwx storage bootstrap/cache
 
-EXPOSE 7101
+ARG APP_PORT=7101
+ENV APP_PORT=${APP_PORT}
+
+EXPOSE ${APP_PORT}
 
 ENTRYPOINT ["/var/www/html/docker/entrypoint.sh"]

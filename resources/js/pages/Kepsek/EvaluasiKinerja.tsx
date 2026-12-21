@@ -1,384 +1,354 @@
-import { type FormEvent, useState } from 'react';
-import { Head, router, usePage } from '@inertiajs/react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Head } from '@inertiajs/react';
+import toast from 'react-hot-toast';
+import * as XLSX from 'xlsx';
 
-import ImportMasterBar from '@/components/ImportMasterBar';
-import Modal from '@/components/Modal';
+import { BarisMemuat } from '@/features/bersama/Absensi';
+import PilihTahunAjaran from '@/features/bersama/PilihTahunAjaran';
+import useTahunAjaran from '@/features/bersama/useTahunAjaran';
+import { pesanError } from '@/features/input-nilai/api';
+import { KotakCari, Paginasi } from '@/features/input-nilai/Komponen';
+import MenuAksi from '@/features/input-nilai/MenuAksi';
+import { ASPEK_EVALUASI, type GuruEvaluasi, type HasilEvaluasi, kepsekApi, type MapelDiampu } from '@/features/kepsek/api';
+import usePagination from '@/hooks/usePagination';
 import AppLayout from '@/layouts/AppLayout';
-import type { SharedProps } from '@/types';
 
-interface EvaluasiItem {
-    id: string;
-    guru_nama: string;
-    semester: string;
-    perencanaan: number;
-    pelaksanaan: number;
-    penilaian: number;
-    pengembangan: number;
-    kedisiplinan: number;
-    skor: number;
-    catatan: string | null;
+/**
+ * Evaluasi Kinerja Guru (port `EvaluasiKinerjaPage` lama): pilih guru mapel, isi nilai lima kriteria berbobot,
+ * simpan, lalu lihat dan ekspor hasil evaluasi per tahun ajaran (sheet Rekap + Detail per Kriteria).
+ */
+
+export const hitungTotal = (nilai: Record<string, string>): number =>
+    ASPEK_EVALUASI.reduce((total, k) => total + ((Number(nilai[k.id]) || 0) * k.bobot) / 100, 0);
+
+export const predikat = (v: number): string => (v >= 90 ? 'Sangat Baik' : v >= 75 ? 'Baik' : v >= 60 ? 'Cukup' : 'Perlu Peningkatan');
+const warnaTeks = (v: number) => (v >= 90 ? 'text-green-600' : v >= 75 ? 'text-blue-600' : v >= 60 ? 'text-yellow-600' : 'text-red-500');
+const warnaBadge = (v: number) =>
+    v >= 90 ? 'bg-green-100 text-green-700' : v >= 75 ? 'bg-blue-100 text-blue-700' : v >= 60 ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700';
+
+const formatMapel = (m: MapelDiampu[]): string => (m.length ? m.map((x) => `${x.nama_mapel} (${x.nama_kelas})`).join(', ') : '-');
+export const tanggalInput = (iso: string | null): string =>
+    iso ? new Date(iso).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }) : '-';
+export const jamInput = (iso: string | null): string =>
+    iso ? new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Jakarta' }) : '-';
+
+const kelasLabelBesar = 'block text-xs font-bold text-gray-500 uppercase tracking-widest mb-1.5';
+
+/** Ekspor dua sheet seperti halaman lama: Rekap Evaluasi dan Detail per Kriteria. */
+export function eksporEvaluasi(baris: HasilEvaluasi[], sekarang = new Date()): void {
+    const diekspor = `Diekspor pada: ${sekarang.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })} pukul ${sekarang.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`;
+    const wb = XLSX.utils.book_new();
+
+    const rekap = XLSX.utils.aoa_to_sheet([
+        ['REKAP EVALUASI KINERJA GURU'],
+        [diekspor],
+        [],
+        ['No', 'Nama Guru', 'Mata Pelajaran', 'Semester', ...ASPEK_EVALUASI.map((k) => `${k.label} (${k.bobot}%)`), 'Nilai Akhir', 'Predikat', 'Catatan', 'Evaluator', 'Tanggal Input', 'Jam Input'],
+        ...baris.map((e, i) => [
+            i + 1,
+            e.nama_guru,
+            e.mapel ?? '-',
+            e.semester,
+            ...ASPEK_EVALUASI.map((k) => e.penilaian[k.id]),
+            e.skor.toFixed(1),
+            e.predikat,
+            e.catatan ?? '-',
+            e.evaluator_nama ?? '-',
+            tanggalInput(e.created_at),
+            jamInput(e.created_at),
+        ]),
+    ]);
+    rekap['!cols'] = [5, 25, 35, 12, 28, 28, 28, 28, 18, 12, 18, 35, 22, 20, 14].map((wch) => ({ wch }));
+    XLSX.utils.book_append_sheet(wb, rekap, 'Rekap Evaluasi');
+
+    const detail: (string | number)[][] = [
+        ['DETAIL EVALUASI KINERJA GURU PER KRITERIA'],
+        [diekspor],
+        [],
+        ['No', 'Nama Guru', 'Mata Pelajaran', 'Kriteria', 'Bobot (%)', 'Nilai', 'Kontribusi', 'Tanggal Input', 'Jam Input'],
+    ];
+    baris.forEach((e, i) => {
+        ASPEK_EVALUASI.forEach((k, ki) => {
+            const awal = ki === 0;
+            detail.push([
+                awal ? i + 1 : '',
+                awal ? e.nama_guru : '',
+                awal ? (e.mapel ?? '-') : '',
+                k.label,
+                k.bobot,
+                e.penilaian[k.id],
+                ((e.penilaian[k.id] * k.bobot) / 100).toFixed(2),
+                awal ? tanggalInput(e.created_at) : '',
+                awal ? jamInput(e.created_at) : '',
+            ]);
+        });
+        detail.push(['', '', '', 'NILAI AKHIR', 100, '', e.skor.toFixed(1), '', ''], []);
+    });
+    const wsDetail = XLSX.utils.aoa_to_sheet(detail);
+    wsDetail['!cols'] = [5, 25, 35, 30, 12, 10, 14, 20, 14].map((wch) => ({ wch }));
+    XLSX.utils.book_append_sheet(wb, wsDetail, 'Detail per Kriteria');
+
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const stempel = `${sekarang.getFullYear()}${pad(sekarang.getMonth() + 1)}${pad(sekarang.getDate())}_${pad(sekarang.getHours())}${pad(sekarang.getMinutes())}`;
+    XLSX.writeFile(wb, `Evaluasi_Kinerja_Guru_${stempel}.xlsx`);
 }
 
-interface Props {
-    evaluasi: EvaluasiItem[];
-    guru: { id: string; nama_lengkap: string }[];
-}
-
-export default function KepsekEvaluasiKinerja({ evaluasi, guru }: Props) {
-    const { flash } = usePage<SharedProps>().props;
-    const [bukaForm, setBukaForm] = useState(false);
-    const [editing, setEditing] = useState<EvaluasiItem | null>(null);
-    const [guruId, setGuruId] = useState(guru[0]?.id ?? '');
-    const [semester, setSemester] = useState('ganjil');
-    const [perencanaan, setPerencanaan] = useState('85');
-    const [pelaksanaan, setPelaksanaan] = useState('85');
-    const [penilaian, setPenilaian] = useState('85');
-    const [pengembangan, setPengembangan] = useState('85');
-    const [kedisiplinan, setKedisiplinan] = useState('85');
+export default function KepsekEvaluasiKinerja() {
+    const ta = useTahunAjaran();
+    const [guruList, setGuruList] = useState<GuruEvaluasi[]>([]);
+    const [loadingGuru, setLoadingGuru] = useState(true);
+    const [guruId, setGuruId] = useState('');
+    const [nilai, setNilai] = useState<Record<string, string>>({});
     const [catatan, setCatatan] = useState('');
-    const [toDelete, setToDelete] = useState<EvaluasiItem | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [hasil, setHasil] = useState<HasilEvaluasi[]>([]);
+    const [loadingHasil, setLoadingHasil] = useState(true);
+    const [cari, setCari] = useState('');
 
-    const bukaTambah = () => {
-        setEditing(null);
-        setGuruId(guru[0]?.id ?? '');
-        setSemester('ganjil');
-        setPerencanaan('85');
-        setPelaksanaan('85');
-        setPenilaian('85');
-        setPengembangan('85');
-        setKedisiplinan('85');
-        setCatatan('');
-        setBukaForm(true);
-    };
-
-    const bukaEdit = (item: EvaluasiItem) => {
-        setEditing(item);
-        setSemester(item.semester);
-        setPerencanaan(String(item.perencanaan));
-        setPelaksanaan(String(item.pelaksanaan));
-        setPenilaian(String(item.penilaian));
-        setPengembangan(String(item.pengembangan));
-        setKedisiplinan(String(item.kedisiplinan));
-        setCatatan(item.catatan ?? '');
-        setBukaForm(true);
-    };
-
-    const skorPreview =
-        Math.round(
-            (Number(perencanaan) * 0.2 +
-                Number(pelaksanaan) * 0.3 +
-                Number(penilaian) * 0.2 +
-                Number(pengembangan) * 0.15 +
-                Number(kedisiplinan) * 0.15) *
-                100,
-        ) / 100;
-
-    const simpan = (e: FormEvent) => {
-        e.preventDefault();
-        const payload = {
-            semester,
-            perencanaan: Number(perencanaan),
-            pelaksanaan: Number(pelaksanaan),
-            penilaian: Number(penilaian),
-            pengembangan: Number(pengembangan),
-            kedisiplinan: Number(kedisiplinan),
-            catatan: catatan.trim() || null,
-        };
-
-        if (editing) {
-            router.put(`/kepsek/evaluasi-kinerja/${editing.id}`, payload, {
-                onSuccess: () => setBukaForm(false),
-            });
-        } else {
-            router.post(
-                '/kepsek/evaluasi-kinerja',
-                { guru_id: guruId, ...payload },
-                { onSuccess: () => setBukaForm(false) },
-            );
+    const muatHasil = useCallback(async () => {
+        setLoadingHasil(true);
+        try {
+            setHasil((await kepsekApi.getEvaluasi(ta.tahunAjaranId)).data);
+        } catch (err) {
+            toast.error(pesanError(err, 'Gagal mengambil hasil evaluasi'));
+            setHasil([]);
+        } finally {
+            setLoadingHasil(false);
         }
+    }, [ta.tahunAjaranId]);
+
+    useEffect(() => {
+        if (!ta.siap) return;
+        setGuruId('');
+        setLoadingGuru(true);
+        kepsekApi
+            .getGuruEvaluasi(ta.tahunAjaranId)
+            .then((res) => setGuruList(res.data))
+            .catch((err: unknown) => {
+                toast.error(pesanError(err, 'Gagal mengambil data guru-mapel'));
+                setGuruList([]);
+            })
+            .finally(() => setLoadingGuru(false));
+        void muatHasil();
+    }, [ta.siap, ta.tahunAjaranId, muatHasil]);
+
+    const guru = guruList.find((g) => g.id === guruId);
+    const total = hitungTotal(nilai);
+
+    const simpan = async (guru: GuruEvaluasi) => {
+        // Kosong dianggap 0 (Number(undefined) = NaN, tidak melanggar batas).
+        const salah = ASPEK_EVALUASI.find((k) => Number(nilai[k.id]) < 0 || Number(nilai[k.id]) > 100);
+        if (salah) {
+            toast.error(`Nilai ${salah.label} harus antara 0 sampai 100`);
+            return;
+        }
+        setSaving(true);
+        try {
+            await kepsekApi.simpanEvaluasi({ guru_id: guru.id, tahun_ajaran_id: ta.tahunAjaranId, penilaian: nilai, catatan });
+            toast.success('Evaluasi kinerja berhasil disimpan');
+            setNilai({});
+            setCatatan('');
+            setGuruId('');
+            await muatHasil();
+        } catch (err) {
+            toast.error(pesanError(err, 'Gagal menyimpan evaluasi kinerja'));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const q = cari.trim().toLowerCase();
+    const tampil = hasil.filter((e) => !q || [e.nama_guru, e.mapel, e.predikat, e.catatan].some((v) => (v ?? '').toLowerCase().includes(q)));
+    const pg = usePagination(tampil);
+
+    const keForm = () => {
+        const el = document.getElementById('form-aksi');
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el?.focus();
     };
 
     return (
         <AppLayout>
             <Head title="Evaluasi Kinerja Guru" />
-            <div className="space-y-6">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="w-full">
+                <div className="bg-white rounded-xl shadow-sm border border-gray-200 px-6 py-5 mb-6 flex flex-wrap justify-between items-start gap-3">
                     <div>
-                        <h1 className="text-2xl font-bold text-[#1B1A1E]">Evaluasi Kinerja Guru</h1>
-                        <p className="text-sm text-[#777680]">
-                            Penilaian kinerja guru berdasarkan 5 aspek komponen berbobot.
-                        </p>
+                        <h1 className="text-2xl font-bold text-gray-800">EVALUASI KINERJA GURU</h1>
+                        <p className="text-sm text-gray-500 mt-0.5">Lakukan penilaian kinerja guru-mapel berdasarkan kriteria yang telah ditetapkan</p>
                     </div>
-                    <button
-                        type="button"
-                        onClick={bukaTambah}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#1C5891] px-4 py-2 text-sm font-semibold text-white hover:bg-[#164A7C]"
-                    >
-                        <Plus size={16} />
-                        Tambah Evaluasi
-                    </button>
+                    <MenuAksi
+                        tambahLabel="Input Evaluasi"
+                        onTambah={keForm}
+                        onExport={() => {
+                            eksporEvaluasi(tampil);
+                            toast.success('Data berhasil diekspor ke Excel');
+                        }}
+                        exportDisabled={tampil.length === 0 || loadingHasil}
+                        onImportUnavailable={() =>
+                            toast.error('Import Excel tidak tersedia. Evaluasi memerlukan pemilihan guru dan nilai per kriteria.')
+                        }
+                    />
                 </div>
 
-                {(flash.sukses || flash.error) && (
-                    <div
-                        role="status"
-                        className={`rounded-lg px-4 py-3 text-sm ${
-                            flash.sukses
-                                ? 'border border-[#1C5891]/30 bg-[#EDF4FB] text-[#0F3050]'
-                                : 'border border-red-300 bg-red-50 text-red-700'
-                        }`}
-                    >
-                        {flash.sukses ?? flash.error}
-                    </div>
-                )}
-
-                <ImportMasterBar entitas="evaluasi-kinerja" basePath="/kepsek/evaluasi-kinerja" />
-
-                <div className="overflow-x-auto rounded-xl border border-[#E8EAED] bg-white p-5 shadow-xs">
-                    <table className="w-full border-collapse text-left text-sm">
-                        <thead>
-                            <tr className="border-b border-[#E8EAED] bg-[#F8FAFC] text-[#4F4E56]">
-                                <th className="px-3 py-2.5 font-semibold">Guru</th>
-                                <th className="px-3 py-2.5 font-semibold">Semester</th>
-                                <th className="px-3 py-2.5 text-center font-semibold">Perencanaan (20%)</th>
-                                <th className="px-3 py-2.5 text-center font-semibold">Pelaksanaan (30%)</th>
-                                <th className="px-3 py-2.5 text-center font-semibold">Penilaian (20%)</th>
-                                <th className="px-3 py-2.5 text-center font-semibold">Pengembangan (15%)</th>
-                                <th className="px-3 py-2.5 text-center font-semibold">Kedisiplinan (15%)</th>
-                                <th className="px-3 py-2.5 text-center font-semibold">Skor Akhir</th>
-                                <th className="px-3 py-2.5 font-semibold">Catatan</th>
-                                <th className="px-3 py-2.5 text-right font-semibold">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#EEF1F4]">
-                            {evaluasi.length === 0 ? (
-                                <tr>
-                                    <td colSpan={10} className="px-4 py-6 text-center text-[#777680]">
-                                        Belum ada evaluasi guru.
-                                    </td>
-                                </tr>
-                            ) : (
-                                evaluasi.map((e) => (
-                                    <tr key={e.id}>
-                                        <td className="px-3 py-2.5 font-medium">{e.guru_nama}</td>
-                                        <td className="px-3 py-2.5 capitalize">{e.semester}</td>
-                                        <td className="px-3 py-2.5 text-center">{e.perencanaan}</td>
-                                        <td className="px-3 py-2.5 text-center">{e.pelaksanaan}</td>
-                                        <td className="px-3 py-2.5 text-center">{e.penilaian}</td>
-                                        <td className="px-3 py-2.5 text-center">{e.pengembangan}</td>
-                                        <td className="px-3 py-2.5 text-center">{e.kedisiplinan}</td>
-                                        <td className="px-3 py-2.5 text-center font-bold text-[#1C5891]">{e.skor}</td>
-                                        <td className="px-3 py-2.5">{e.catatan ?? '-'}</td>
-                                        <td className="px-3 py-2.5 text-right">
-                                            <div className="inline-flex items-center gap-1.5">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => bukaEdit(e)}
-                                                    aria-label={`Ubah ${e.guru_nama}`}
-                                                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                                                >
-                                                    <Pencil size={14} /> Ubah
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setToDelete(e)}
-                                                    aria-label={`Hapus ${e.guru_nama}`}
-                                                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
-                                                >
-                                                    <Trash2 size={14} /> Hapus
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))
+                <div className="space-y-6">
+                    <div id="form-aksi" tabIndex={-1} className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 space-y-4">
+                        <div>
+                            <label htmlFor="pilih-guru" className={kelasLabelBesar}>
+                                Pilih Guru Mapel
+                            </label>
+                            <select
+                                id="pilih-guru"
+                                value={guruId}
+                                onChange={(e) => setGuruId(e.target.value)}
+                                disabled={loadingGuru}
+                                className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            >
+                                <option value="">{loadingGuru ? 'Memuat guru-mapel...' : '-- Pilih Guru --'}</option>
+                                {guruList.map((g) => (
+                                    <option key={g.id} value={g.id}>
+                                        {g.nama_lengkap}
+                                        {g.email ? ` — ${g.email}` : ''}
+                                    </option>
+                                ))}
+                            </select>
+                            {!loadingGuru && guruList.length === 0 && (
+                                <p className="text-xs text-red-500 mt-2">Belum ada guru yang mengampu mata pelajaran pada tahun ajaran ini.</p>
                             )}
-                        </tbody>
-                    </table>
+                            {guru && (
+                                <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
+                                    <p className="text-xs font-bold text-blue-700 uppercase tracking-widest mb-2">Mata Pelajaran yang Diampu</p>
+                                    <div className="flex flex-wrap gap-2">
+                                        {guru.mapel.map((m) => (
+                                            <span
+                                                key={`${m.nama_mapel}-${m.nama_kelas}`}
+                                                className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-white px-3 py-1.5 text-xs font-bold text-blue-700"
+                                            >
+                                                <span>{m.nama_mapel}</span>
+                                                <span className="text-blue-300">•</span>
+                                                <span className="font-semibold text-blue-500">{m.nama_kelas}</span>
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {guru && (
+                            <>
+                                <div className="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3">
+                                    <p className="text-sm font-bold text-gray-800">{guru.nama_lengkap}</p>
+                                    <p className="text-xs text-gray-500">Mapel: {formatMapel(guru.mapel)}</p>
+                                    {guru.email && <p className="text-xs text-gray-500">Email: {guru.email}</p>}
+                                </div>
+
+                                <h3 className="font-bold text-gray-700">Penilaian Kriteria</h3>
+                                <div className="space-y-3">
+                                    {ASPEK_EVALUASI.map((k) => (
+                                        <div key={k.id} className="flex items-center justify-between border border-gray-100 rounded-xl px-4 py-3">
+                                            <div>
+                                                <p className="text-sm font-medium text-gray-700">{k.label}</p>
+                                                <p className="text-xs text-gray-400">Bobot: {k.bobot}%</p>
+                                            </div>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="100"
+                                                aria-label={k.label}
+                                                value={nilai[k.id] ?? ''}
+                                                onChange={(e) => setNilai((prev) => ({ ...prev, [k.id]: e.target.value }))}
+                                                placeholder="0-100"
+                                                className="w-24 text-center border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <div className="flex items-center justify-between p-4 bg-blue-50 rounded-xl border border-blue-100">
+                                    <span className="font-bold text-gray-700">Nilai Akhir</span>
+                                    <span className={`text-2xl font-bold ${warnaTeks(total)}`} data-testid="nilai-akhir">
+                                        {total.toFixed(1)} <span className="text-sm font-semibold">({predikat(total)})</span>
+                                    </span>
+                                </div>
+
+                                <label className="block">
+                                    <span className={kelasLabelBesar}>Catatan / Rekomendasi</span>
+                                    <textarea
+                                        value={catatan}
+                                        onChange={(e) => setCatatan(e.target.value)}
+                                        rows={3}
+                                        placeholder="Catatan evaluasi dan rekomendasi pengembangan..."
+                                        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                                    />
+                                </label>
+
+                                <div className="flex justify-end">
+                                    <button
+                                        type="button"
+                                        onClick={() => void simpan(guru)}
+                                        disabled={saving}
+                                        className="px-8 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-sm rounded-xl shadow-sm"
+                                    >
+                                        {saving ? 'Menyimpan...' : 'Simpan Evaluasi'}
+                                    </button>
+                                </div>
+                            </>
+                        )}
+                    </div>
+
+                    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                        <div className="px-6 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
+                            <h2 className="font-bold text-gray-800">Hasil Evaluasi</h2>
+                            <PilihTahunAjaran nilai={ta.tahunAjaranId} onUbah={ta.setTahunAjaranId} daftar={ta.daftar} className="min-w-40" />
+                        </div>
+                        <div className="px-6 pt-4">
+                            <KotakCari nilai={cari} onUbah={setCari} placeholder="Cari nama guru, mapel, predikat, atau catatan..." />
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead className="bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                                    <tr>
+                                        <th className="px-5 py-3 text-left">Guru</th>
+                                        <th className="px-5 py-3 text-left">Mapel</th>
+                                        <th className="px-5 py-3 text-center">Nilai</th>
+                                        <th className="px-5 py-3 text-center">Predikat</th>
+                                        <th className="px-5 py-3 text-center">Tanggal Input</th>
+                                        <th className="px-5 py-3 text-center">Jam Input</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-50">
+                                    {loadingHasil ? (
+                                        <BarisMemuat kolom={6} label="Memuat hasil evaluasi..." />
+                                    ) : tampil.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={6} className="py-16 text-center text-gray-400">
+                                                {cari ? 'Tidak ada evaluasi yang cocok' : 'Belum ada data evaluasi kinerja guru.'}
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        pg.items.map((e) => (
+                                            <tr key={e.id} className="hover:bg-gray-50/70">
+                                                <td className="px-5 py-3 font-semibold text-gray-800">{e.nama_guru}</td>
+                                                <td className="px-5 py-3 text-gray-600">{e.mapel ?? '-'}</td>
+                                                <td className="px-5 py-3 text-center">
+                                                    <span className={`font-bold text-lg ${warnaTeks(e.skor)}`}>{e.skor.toFixed(1)}</span>
+                                                </td>
+                                                <td className="px-5 py-3 text-center">
+                                                    <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${warnaBadge(e.skor)}`}>{e.predikat}</span>
+                                                </td>
+                                                <td className="px-5 py-3 text-center text-gray-500 text-xs">{tanggalInput(e.created_at)}</td>
+                                                <td className="px-5 py-3 text-center text-gray-500 text-xs font-mono">{jamInput(e.created_at)}</td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div className="px-4 md:px-6 py-3">
+                            <Paginasi pagination={pg} label="guru" />
+                        </div>
+                    </div>
                 </div>
             </div>
-
-            {bukaForm && (
-                <Modal
-                    title={editing ? `Ubah Evaluasi - ${editing.guru_nama}` : 'Tambah Evaluasi Kinerja Guru'}
-                    maxWidth="lg"
-                    onClose={() => setBukaForm(false)}
-                    footer={
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => setBukaForm(false)}
-                                className="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                            >
-                                Batal
-                            </button>
-                            <button
-                                type="submit"
-                                form="form-evaluasi-kinerja"
-                                className="cursor-pointer rounded-lg bg-[#1C5891] px-4 py-2 text-sm font-medium text-white hover:bg-[#164A7C]"
-                            >
-                                {editing ? 'Simpan Perubahan' : 'Simpan Evaluasi'}
-                            </button>
-                        </>
-                    }
-                >
-                    <form id="form-evaluasi-kinerja" onSubmit={simpan} className="space-y-3">
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            {!editing && (
-                                <label className="block text-xs font-semibold text-gray-600">
-                                    Pilih Guru
-                                    <select
-                                        aria-label="Pilih Guru"
-                                        value={guruId}
-                                        onChange={(e) => setGuruId(e.target.value)}
-                                        className="mt-1 w-full rounded-lg border border-[#D4D3DC] px-3 py-2 text-sm font-normal"
-                                    >
-                                        {guru.map((g) => (
-                                            <option key={g.id} value={g.id}>
-                                                {g.nama_lengkap}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
-                            )}
-                            <label className={`block text-xs font-semibold text-gray-600 ${editing ? 'sm:col-span-2' : ''}`}>
-                                Semester
-                                <select
-                                    aria-label="Semester"
-                                    value={semester}
-                                    onChange={(e) => setSemester(e.target.value)}
-                                    className="mt-1 w-full rounded-lg border border-[#D4D3DC] px-3 py-2 text-sm font-normal"
-                                >
-                                    <option value="ganjil">Ganjil</option>
-                                    <option value="genap">Genap</option>
-                                </select>
-                            </label>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                            <label className="block text-xs font-semibold text-gray-600">
-                                Perencanaan (20%)
-                                <input
-                                    type="number"
-                                    min={0}
-                                    max={100}
-                                    required
-                                    aria-label="Perencanaan"
-                                    value={perencanaan}
-                                    onChange={(e) => setPerencanaan(e.target.value)}
-                                    className="mt-1 w-full rounded-lg border border-[#D4D3DC] px-3 py-2 text-sm font-normal"
-                                />
-                            </label>
-                            <label className="block text-xs font-semibold text-gray-600">
-                                Pelaksanaan (30%)
-                                <input
-                                    type="number"
-                                    min={0}
-                                    max={100}
-                                    required
-                                    aria-label="Pelaksanaan"
-                                    value={pelaksanaan}
-                                    onChange={(e) => setPelaksanaan(e.target.value)}
-                                    className="mt-1 w-full rounded-lg border border-[#D4D3DC] px-3 py-2 text-sm font-normal"
-                                />
-                            </label>
-                            <label className="block text-xs font-semibold text-gray-600">
-                                Penilaian (20%)
-                                <input
-                                    type="number"
-                                    min={0}
-                                    max={100}
-                                    required
-                                    aria-label="Penilaian"
-                                    value={penilaian}
-                                    onChange={(e) => setPenilaian(e.target.value)}
-                                    className="mt-1 w-full rounded-lg border border-[#D4D3DC] px-3 py-2 text-sm font-normal"
-                                />
-                            </label>
-                            <label className="block text-xs font-semibold text-gray-600">
-                                Pengembangan (15%)
-                                <input
-                                    type="number"
-                                    min={0}
-                                    max={100}
-                                    required
-                                    aria-label="Pengembangan"
-                                    value={pengembangan}
-                                    onChange={(e) => setPengembangan(e.target.value)}
-                                    className="mt-1 w-full rounded-lg border border-[#D4D3DC] px-3 py-2 text-sm font-normal"
-                                />
-                            </label>
-                            <label className="col-span-2 block text-xs font-semibold text-gray-600">
-                                Kedisiplinan (15%)
-                                <input
-                                    type="number"
-                                    min={0}
-                                    max={100}
-                                    required
-                                    aria-label="Kedisiplinan"
-                                    value={kedisiplinan}
-                                    onChange={(e) => setKedisiplinan(e.target.value)}
-                                    className="mt-1 w-full rounded-lg border border-[#D4D3DC] px-3 py-2 text-sm font-normal"
-                                />
-                            </label>
-                        </div>
-
-                        <div className="flex items-center justify-between rounded-lg border border-[#1C5891]/20 bg-[#EDF4FB] px-3 py-2 text-sm">
-                            <span className="font-medium text-[#0F3050]">Estimasi Skor Akhir</span>
-                            <span className="text-base font-bold text-[#1C5891]">{skorPreview}</span>
-                        </div>
-
-                        <label className="block text-xs font-semibold text-gray-600">
-                            Catatan (Opsional)
-                            <textarea
-                                aria-label="Catatan"
-                                value={catatan}
-                                onChange={(e) => setCatatan(e.target.value)}
-                                rows={2}
-                                placeholder="Tambahkan catatan evaluasi..."
-                                className="mt-1 w-full rounded-lg border border-[#D4D3DC] px-3 py-2 text-sm font-normal"
-                            />
-                        </label>
-                    </form>
-                </Modal>
-            )}
-
-            {toDelete && (
-                <Modal
-                    title="Konfirmasi Hapus"
-                    variant="danger"
-                    maxWidth="md"
-                    onClose={() => setToDelete(null)}
-                    footer={
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => setToDelete(null)}
-                                className="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                            >
-                                Batal
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    router.delete(`/kepsek/evaluasi-kinerja/${toDelete.id}`, {
-                                        onSuccess: () => setToDelete(null),
-                                    });
-                                }}
-                                className="cursor-pointer rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
-                            >
-                                Hapus
-                            </button>
-                        </>
-                    }
-                >
-                    <p className="text-sm text-gray-600">
-                        Yakin ingin menghapus evaluasi kinerja untuk{' '}
-                        <span className="font-semibold text-gray-900">{toDelete.guru_nama}</span>{' '}
-                        (semester {toDelete.semester})?
-                    </p>
-                </Modal>
-            )}
         </AppLayout>
     );
 }

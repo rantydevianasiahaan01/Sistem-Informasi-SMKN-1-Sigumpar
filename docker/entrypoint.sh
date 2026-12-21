@@ -3,7 +3,7 @@ set -eu
 
 PORT="${APP_PORT:-7101}"
 
-echo "Menunggu PostgreSQL di ${DB_HOST:-db}:${DB_PORT:-5432}..."
+echo "Menunggu PostgreSQL di ${DB_HOST:-host.docker.internal}:${DB_PORT:-5432}..."
 until php -r "try { new PDO('pgsql:host=' . getenv('DB_HOST') . ';port=' . (getenv('DB_PORT') ?: '5432') . ';dbname=' . getenv('DB_DATABASE'), getenv('DB_USERNAME'), getenv('DB_PASSWORD')); exit(0); } catch (Throwable \$e) { exit(1); }"; do
     sleep 2
 done
@@ -31,4 +31,4 @@ if [ "${SEED_DEMO:-false}" = "true" ]; then
 fi
 
 echo "Menjalankan Laravel server di 0.0.0.0:${PORT}..."
-exec php artisan serve --host=0.0.0.0 --port="${PORT}"
+exec php artisan serve --host=0.0.0.0 --port="${PORT}" --no-reload

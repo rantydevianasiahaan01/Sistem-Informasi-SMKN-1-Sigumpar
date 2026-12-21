@@ -1,54 +1,38 @@
 services:
-  db:
-    image: postgres:16-alpine
-    container_name: smkn1sigumpar-db
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${DB_DATABASE:-pkm_smkn1sigumpar}
-      POSTGRES_USER: ${DB_USERNAME:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
-    ports:
-      - "${DB_PORT:-5432}:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_DATABASE:-pkm_smkn1sigumpar}"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-
   app:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        APP_PORT: ${APP_PORT:-7101}
     container_name: smkn1sigumpar-app
     restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
-    ports:
-      - "${APP_PORT:-7101}:${APP_PORT:-7101}"
+    expose:
+      - "${APP_PORT:-7101}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       APP_NAME: ${APP_NAME:-Sistem Informasi SMKN 1 Sigumpar}
       APP_ENV: ${APP_ENV:-local}
       APP_KEY: ${APP_KEY:-base64:ZmFrZWtleWZvcmRvY2tlcmNvbXBvc2UxMjM0NTY3ODkwMTI=}
       APP_DEBUG: ${APP_DEBUG:-false}
       APP_PORT: ${APP_PORT:-7101}
-      APP_URL: http://localhost:${APP_PORT:-7101}
+      APP_URL: ${APP_URL:-http://localhost:${APP_PORT:-7101}}
       DB_CONNECTION: pgsql
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_DATABASE: ${DB_DATABASE:-pkm_smkn1sigumpar}
-      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_HOST: ${DB_HOST_DOCKER:-host.docker.internal}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_DATABASE: ${DB_DATABASE:-pkm_smkn1sigumpar_v2}
+      DB_USERNAME: ${DB_USERNAME:-u_pkm_smkn1sigumpar}
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       # Variabel untuk .delcom-models (Sequelize db:sync & db:seed)
-      DB_NAME: ${DB_DATABASE:-pkm_smkn1sigumpar}
-      DB_USER: ${DB_USERNAME:-postgres}
+      DB_NAME: ${DB_DATABASE:-pkm_smkn1sigumpar_v2}
+      DB_USER: ${DB_USERNAME:-u_pkm_smkn1sigumpar}
       SESSION_DRIVER: database
       CACHE_STORE: database
       QUEUE_CONNECTION: database
       AUTO_SEED: ${AUTO_SEED:-true}
       SEED_DEMO: ${SEED_DEMO:-true}
+      PHP_CLI_SERVER_WORKERS: ${PHP_CLI_SERVER_WORKERS:-4}
     volumes:
       - storage_public:/var/www/html/storage/app/public
     healthcheck:
@@ -57,7 +41,38 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    networks:
+      - delcom-external-network
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: smkn1sigumpar-caddy
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_started
+    ports:
+      - "${APP_PORT:-7101}:80"
+    environment:
+      APP_PORT: ${APP_PORT:-7101}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - delcom-external-network
 
 volumes:
-  pgdata:
   storage_public:
+  caddy_data:
+  caddy_config:
+
+networks:
+  delcom-external-network:
+    name: delcom-external-network
+    driver: bridge
+    external: true
+    ipam:
+      config:
+        - subnet: 10.33.0.0/16
+          gateway: 10.33.0.1

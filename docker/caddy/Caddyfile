@@ -1,0 +1,11 @@
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	encode zstd gzip
+	reverse_proxy app:{$APP_PORT:7101} {
+		header_up X-Forwarded-Proto http
+	}
+}
