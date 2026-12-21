@@ -20,7 +20,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        if (str_starts_with((string) config('app.url'), 'https://')) {
+        $url = config('app.url');
+        if (is_string($url) && str_starts_with($url, 'https://')) {
             URL::forceScheme('https');
         }
     }
