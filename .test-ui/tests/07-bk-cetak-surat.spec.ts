@@ -8,8 +8,9 @@ test.describe('Modul BK: Cetak Surat dari Template (BB-UI-065 s/d BB-UI-074)', (
         const listRes = await page.request.get('/bk/api/pemanggilan');
         const rows = ((await listRes.json()).data ?? []) as { id: string }[];
         if (rows.length > 0) {
-            const prevRes = await page.request.get(`/bk/api/surat/pratinjau?jenis=pemanggilan&referensi_id=${rows[0]!.id}`);
-            expect([200, 422]).toContain(prevRes.status());
+            // Endpoint pratinjau memakai parameter <induk>_id (pemanggilan_id / pendampingan_id / pengembalian_id).
+            const prevRes = await page.request.get(`/bk/api/surat/pratinjau?pemanggilan_id=${rows[0]!.id}`);
+            expect(prevRes.status()).toBe(200);
         }
     });
 

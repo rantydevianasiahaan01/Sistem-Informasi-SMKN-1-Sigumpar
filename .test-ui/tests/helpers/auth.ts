@@ -9,6 +9,10 @@ export interface SiswaBk {
 }
 
 export async function loginAs(page: Page, username: string, password = DEMO_PASSWORD): Promise<void> {
+    // Mulai dari sesi bersih: pengguna yang masih login dialihkan dari /login ke dashboard
+    // (field Username tidak pernah muncul), dan URL "intended" dari request sebelumnya
+    // membuat redirect setelah login tidak ke "/".
+    await page.context().clearCookies();
     await page.goto('/login');
     await page.getByLabel('Username').fill(username);
     await page.getByLabel('Password', { exact: true }).fill(password);
@@ -20,6 +24,15 @@ export async function loginAs(page: Page, username: string, password = DEMO_PASS
 export async function logout(page: Page): Promise<void> {
     await page.getByRole('button', { name: 'Logout' }).click();
     await page.waitForURL((url) => url.pathname === '/login');
+}
+
+/** Buka grup menu sidebar (mis. 'BK', 'Kepala Sekolah'); submenu tidak dirender saat grup tertutup. */
+export async function bukaGrupMenu(page: Page, judul: string, submenu: RegExp): Promise<void> {
+    const sidebar = page.locator('#smk-sidebar');
+    if (!(await sidebar.getByText(submenu).first().isVisible())) {
+        await sidebar.getByRole('button', { name: judul, exact: true }).click();
+    }
+    await expect(sidebar.getByText(submenu).first()).toBeVisible();
 }
 
 export async function getXsrfHeader(page: Page): Promise<Record<string, string>> {

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { loginAs, pilihSiswaBk, siswaAktif } from './helpers/auth';
+import { bukaGrupMenu, loginAs, pilihSiswaBk, siswaAktif } from './helpers/auth';
 
 test.describe('Modul BK Umum & Orang Tua (BB-UI-020 s/d BB-UI-027, BB-UI-083 s/d BB-UI-086)', () => {
     test('BB-UI-020 (AC-BK-01): Tidak ada tombol/aksi hapus pada data BK dan arsip surat', async ({ page }) => {
@@ -72,7 +72,8 @@ test.describe('Modul BK Umum & Orang Tua (BB-UI-020 s/d BB-UI-027, BB-UI-083 s/d
 
     test('BB-UI-026 (AC-BK-07): Menu dan halaman riwayat BK hanya tampil untuk Guru BK', async ({ page }) => {
         await loginAs(page, 'bk.demo');
-        await expect(page.locator('#smk-sidebar')).toContainText(/Pemanggilan|Pendampingan|Pengembalian/i);
+        // Grup menu BK tertutup secara bawaan; buka dulu sebelum memeriksa submenu.
+        await bukaGrupMenu(page, 'BK', /Pemanggilan|Pendampingan|Pengembalian/i);
 
         await loginAs(page, 'guru.demo');
         await expect(page.locator('#smk-sidebar')).not.toContainText('Pemanggilan Orang Tua');

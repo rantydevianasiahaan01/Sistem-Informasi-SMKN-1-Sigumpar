@@ -49,7 +49,8 @@ test.describe('Modul BK: Pendampingan & Pembinaan Ortu (BB-UI-037 s/d BB-UI-043)
             const headers = await getXsrfHeader(page);
             const res = await page.request.put(`/bk/api/pendampingan/${berjalan.id}`, {
                 headers,
-                data: { status: 'selesai', hasil_pendampingan: '' },
+                // Nama field di API adalah `hasil` (bukan `hasil_pendampingan`).
+                data: { status: 'selesai', hasil: '' },
             });
             expect([400, 422]).toContain(res.status());
         }

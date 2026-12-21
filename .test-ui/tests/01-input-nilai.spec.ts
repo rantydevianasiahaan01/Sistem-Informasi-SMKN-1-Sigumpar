@@ -5,12 +5,14 @@ import { bukaMapelPertama, loginAs, logout } from './helpers/auth';
 test.describe('Modul Input Nilai (BB-UI-001 s/d BB-UI-019)', () => {
     test('BB-UI-001 (AC-05-01): Daftar mapel/kelas terbatas pada pengampu guru yang login', async ({ page }) => {
         await loginAs(page, 'guru.demo');
-        await page.goto('/input-nilai');
-        const opsiGuruA = await page.getByLabel('Mapel & Kelas').locator('option:not([value=""])').allTextContents();
         const resPengampu = await page.request.get('/guru/nilai/pengampu');
         expect(resPengampu.ok()).toBeTruthy();
         const dataApi = (await resPengampu.json()).data ?? [];
-        expect(opsiGuruA.length).toBe(dataApi.length);
+        await page.goto('/input-nilai');
+        // Opsi diisi setelah API selesai dimuat; tunggu jumlahnya sama sebelum dibaca.
+        const opsi = page.getByLabel('Mapel & Kelas').locator('option:not([value=""])');
+        await expect(opsi).toHaveCount(dataApi.length);
+        const opsiGuruA = await opsi.allTextContents();
 
         const guruB = process.env.PLAYWRIGHT_GURU_B;
         if (guruB) {
@@ -52,7 +54,8 @@ test.describe('Modul Input Nilai (BB-UI-001 s/d BB-UI-019)', () => {
             const dialog = page.getByRole('dialog', { name: /Tambah Penilaian Harian/i });
             await expect(dialog).toBeVisible();
             await dialog.getByLabel(/Judul/i).fill(judul);
-            await dialog.getByRole('button', { name: /Simpan/i }).click();
+            // Tombol simpan pada modal tambah bertuliskan "Tambah & Isi Nilai" (sama dengan sistem lama).
+            await dialog.getByRole('button', { name: /Tambah & Isi Nilai/i }).click();
             await expect(dialog).toBeHidden();
         }
         await page.reload();
@@ -107,12 +110,18 @@ test.describe('Modul Input Nilai (BB-UI-001 s/d BB-UI-019)', () => {
         test.skip(!(await bukaMapelPertama(page)), 'Belum ada pengampu aktif');
 
         await page.getByRole('button', { name: /Penilaian Harian/i }).first().click();
-        const btnHapus = page.getByRole('button', { name: /Hapus/i }).first();
+        const btnHapus = page.getByRole('button', { name: /^Hapus P\d+/ }).first();
         if (await btnHapus.isVisible()) {
+            // Konfirmasi hapus memakai dialog bawaan browser (window.confirm), bukan modal HTML.
+            const kode = ((await btnHapus.getAttribute('aria-label')) ?? '').replace('Hapus ', '');
+            page.once('dialog', async (dialog) => {
+                expect(dialog.type()).toBe('confirm');
+                expect(dialog.message()).toContain(kode);
+                await dialog.dismiss(); // pilih Batal
+            });
             await btnHapus.click();
-            await expect(page.getByRole('dialog')).toBeVisible();
-            await page.getByRole('button', { name: /Batal/i }).click();
-            await expect(page.getByRole('dialog')).toBeHidden();
+            // Batal tidak menghapus: kolom penilaian masih ada.
+            await expect(page.locator('thead')).toContainText(kode);
         }
     });
 
@@ -137,7 +146,8 @@ test.describe('Modul Input Nilai (BB-UI-001 s/d BB-UI-019)', () => {
         await loginAs(page, 'guru.demo');
         test.skip(!(await bukaMapelPertama(page)), 'Belum ada pengampu aktif');
 
-        await expect(page.locator('tbody')).toContainText(/[-—]/);
+        // UI memakai en-dash '–' untuk nilai kosong.
+        await expect(page.locator('tbody')).toContainText(/[-–—]/);
     });
 
     test('BB-UI-010 (AC-05-10): Memilih predikat Nilai Perilaku A sampai E', async ({ page }) => {
@@ -200,8 +210,10 @@ test.describe('Modul Input Nilai (BB-UI-001 s/d BB-UI-019)', () => {
         test.skip(!(await bukaMapelPertama(page)), 'Belum ada pengampu aktif');
 
         await page.getByRole('button', { name: /Atur Bobot/i }).click();
-        await expect(page.getByText('Pengaturan Bobot Nilai')).toBeVisible();
-        await expect(page.getByRole('dialog')).toContainText(/100%/i);
+        // Pengaturan bobot tampil sebagai panel di halaman (bukan dialog), seperti sistem lama.
+        const judulPanel = page.getByRole('heading', { name: 'Pengaturan Bobot Nilai' });
+        await expect(judulPanel).toBeVisible();
+        await expect(judulPanel.locator('..')).toContainText(/Saat ini:\s*100%/);
     });
 
     test('BB-UI-015 (AC-05-15): Nilai Akhir sesuai formula bobot aktif, komponen terisi dan pembulatan dua desimal', async ({ page }) => {
@@ -237,7 +249,8 @@ test.describe('Modul Input Nilai (BB-UI-001 s/d BB-UI-019)', () => {
 
     test('BB-UI-018 (AC-05-18): Hanya guru pemilik mapel-kelas yang dapat membuka dan mengubah nilai', async ({ page }) => {
         await loginAs(page, 'guru.demo');
-        const res = await page.request.get('/guru/nilai/pengampu/99999999-9999-9999-9999-999999999999');
+        // Parameter semester wajib; tanpa itu server menjawab 400 sebelum memeriksa kepemilikan.
+        const res = await page.request.get('/guru/nilai/pengampu/99999999-9999-9999-9999-999999999999?semester=ganjil');
         expect([403, 404]).toContain(res.status());
     });
 
