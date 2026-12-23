@@ -10,7 +10,6 @@ test.describe('Modul BK: Cetak Surat dari Template (BB-UI-065 s/d BB-UI-074)', (
         await loginAs(page, 'bk.demo');
         const listRes = await page.request.get('/bk/api/pemanggilan');
         const rows = ((await listRes.json()).data ?? []) as { id: string }[];
-<<<<<<< HEAD
         test.skip(rows.length === 0, 'Belum ada data pemanggilan untuk dipratinjau');
 
         const detail = (await (await page.request.get(`/bk/api/pemanggilan/${rows[0]!.id}`)).json()).data;
@@ -21,13 +20,6 @@ test.describe('Modul BK: Cetak Surat dari Template (BB-UI-065 s/d BB-UI-074)', (
         expect(surat.jenis_surat).toBe('pemanggilan_ortu'); // kode jenis surat dari server = nama tabel sumber
         expect(surat.siswa.siswa_id).toBe(detail.siswa_id);
         expect(surat.siswa.nisn ?? null).toBe(detail.nisn ?? null);
-=======
-        if (rows.length > 0) {
-            // Endpoint pratinjau memakai parameter <induk>_id (pemanggilan_id / pendampingan_id / pengembalian_id).
-            const prevRes = await page.request.get(`/bk/api/surat/pratinjau?pemanggilan_id=${rows[0]!.id}`);
-            expect(prevRes.status()).toBe(200);
-        }
->>>>>>> a7f34d5d07a2c50dfa2512e11ccdeab97f46bf77
     });
 
     test('BB-UI-066 (AC-08-02): Pratinjau surat tidak menyimpan data dan tombol Cetak/Batal tersedia', async ({ page }) => {

@@ -1,22 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-<<<<<<< HEAD
 import { ajukanPengembalian, bukaGrupSidebar, getXsrfHeader, loginAs, logout, siswaTanpaPengajuanAktif } from './helpers/auth';
-=======
-import { ajukanPengembalian, bukaGrupMenu, getXsrfHeader, loginAs, logout, siswaTanpaPengajuanAktif } from './helpers/auth';
->>>>>>> a7f34d5d07a2c50dfa2512e11ccdeab97f46bf77
 
 test.describe('Modul BK: Persetujuan Kepala Sekolah (BB-UI-054 s/d BB-UI-064)', () => {
     test('BB-UI-054 (AC-09-01): Menu Persetujuan Pengembalian hanya tampil untuk Kepala Sekolah', async ({ page }) => {
         await loginAs(page, 'kepsek.demo');
-<<<<<<< HEAD
         // PERBAIKAN (DEF-UI-017): grup "Kepala Sekolah" tertutup secara default; buka dulu.
         await bukaGrupSidebar(page, /Kepala Sekolah/);
         await expect(page.locator('#smk-sidebar')).toContainText(/Persetujuan Pengembalian/i);
-=======
-        // Grup menu Kepala Sekolah tertutup secara bawaan; buka dulu sebelum memeriksa submenu.
-        await bukaGrupMenu(page, 'Kepala Sekolah', /Persetujuan Pengembalian/i);
->>>>>>> a7f34d5d07a2c50dfa2512e11ccdeab97f46bf77
 
         await logout(page);
         await loginAs(page, 'waka.demo');

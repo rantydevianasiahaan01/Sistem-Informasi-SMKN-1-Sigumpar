@@ -25,10 +25,6 @@ test.describe('Modul BK: Pengembalian Siswa (BB-UI-044 s/d BB-UI-053)', () => {
         // PERBAIKAN (DEF-UI-016): rancangan aplikasi tidak MENYEMBUNYIKAN kolom "Sampai" untuk Permanen,
         // melainkan menonaktifkan dan mengosongkannya (tidak wajib diisi). Ini sudah memenuhi AC-03-02.
         await page.getByLabel(/Jenis Pengembalian/i).selectOption('permanen');
-<<<<<<< HEAD
-=======
-        // Untuk Permanen, field "Sampai" dinonaktifkan dan dikosongkan (tidak wajib), sama seperti sistem lama.
->>>>>>> a7f34d5d07a2c50dfa2512e11ccdeab97f46bf77
         await expect(page.getByLabel(/^Sampai/i)).toBeDisabled();
         await expect(page.getByLabel(/^Sampai/i)).toHaveValue('');
     });

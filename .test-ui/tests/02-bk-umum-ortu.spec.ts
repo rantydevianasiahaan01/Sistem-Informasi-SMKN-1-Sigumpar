@@ -1,10 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-<<<<<<< HEAD
 import { bukaGrupSidebar, loginAs, pilihSiswaBk, siswaAktif } from './helpers/auth';
-=======
-import { bukaGrupMenu, loginAs, pilihSiswaBk, siswaAktif } from './helpers/auth';
->>>>>>> a7f34d5d07a2c50dfa2512e11ccdeab97f46bf77
 
 test.describe('Modul BK Umum & Orang Tua (BB-UI-020 s/d BB-UI-027, BB-UI-083 s/d BB-UI-086)', () => {
     test('BB-UI-020 (AC-BK-01): Tidak ada tombol/aksi hapus pada data BK dan arsip surat', async ({ page }) => {
@@ -78,16 +74,11 @@ test.describe('Modul BK Umum & Orang Tua (BB-UI-020 s/d BB-UI-027, BB-UI-083 s/d
 
     test('BB-UI-026 (AC-BK-07): Menu dan halaman riwayat BK hanya tampil untuk Guru BK', async ({ page }) => {
         await loginAs(page, 'bk.demo');
-<<<<<<< HEAD
         // PERBAIKAN (DEF-UI-009): grup "Manajemen BK" tertutup secara default; submenu baru dirender setelah dibuka.
         await bukaGrupSidebar(page, /BK/);
         await expect(page.locator('#smk-sidebar')).toContainText(/Pemanggilan/i);
         await expect(page.locator('#smk-sidebar')).toContainText(/Pendampingan/i);
         await expect(page.locator('#smk-sidebar')).toContainText(/Pengembalian/i);
-=======
-        // Grup menu BK tertutup secara bawaan; buka dulu sebelum memeriksa submenu.
-        await bukaGrupMenu(page, 'BK', /Pemanggilan|Pendampingan|Pengembalian/i);
->>>>>>> a7f34d5d07a2c50dfa2512e11ccdeab97f46bf77
 
         await loginAs(page, 'guru.demo');
         const teksGuru = await bukaGrupSidebar(page);

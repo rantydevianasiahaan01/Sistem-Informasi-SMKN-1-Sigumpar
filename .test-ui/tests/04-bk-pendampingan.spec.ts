@@ -45,7 +45,6 @@ test.describe('Modul BK: Pendampingan & Pembinaan Ortu (BB-UI-037 s/d BB-UI-043)
         // Karena record yang dipilih skrip lama sudah punya hasil, perubahan ke Selesai memang sah (HTTP 200).
         // Skrip sekarang membuat catatan baru (pasti tanpa hasil) supaya pengujiannya pasti.
         await loginAs(page, 'bk.demo');
-<<<<<<< HEAD
         const headers = await getXsrfHeader(page);
         const siswa = await siswaAktif(page);
         const hariIni = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
@@ -65,21 +64,6 @@ test.describe('Modul BK: Pendampingan & Pembinaan Ortu (BB-UI-037 s/d BB-UI-043)
         const denganHasil = await put({ status: 'selesai', hasil: 'Orang tua berkomitmen mendampingi belajar di rumah (uji SQA).' });
         expect(denganHasil.status()).toBe(200);
         expect((await denganHasil.json()).data.status).toBe('selesai');
-=======
-        const listRes = await page.request.get('/bk/api/pendampingan');
-        expect(listRes.ok()).toBeTruthy();
-        const rows = ((await listRes.json()).data ?? []) as { id: string; status: string }[];
-        const berjalan = rows.find((r) => r.status === 'masih_berjalan' || r.status === 'berjalan');
-        if (berjalan) {
-            const headers = await getXsrfHeader(page);
-            const res = await page.request.put(`/bk/api/pendampingan/${berjalan.id}`, {
-                headers,
-                // Nama field di API adalah `hasil` (bukan `hasil_pendampingan`).
-                data: { status: 'selesai', hasil: '' },
-            });
-            expect([400, 422]).toContain(res.status());
-        }
->>>>>>> a7f34d5d07a2c50dfa2512e11ccdeab97f46bf77
     });
 
     test('BB-UI-042 (AC-02-06): Pendampingan Selesai tidak dapat diubah kembali', async ({ page }) => {

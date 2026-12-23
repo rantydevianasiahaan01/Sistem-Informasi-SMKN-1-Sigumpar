@@ -18,7 +18,6 @@ test.describe('Modul BK: Pemanggilan Orang Tua (BB-UI-028 s/d BB-UI-036, BB-UI-0
         const siswa = await siswaAktif(page);
         await page.goto('/bk/pemanggilan');
         await pilihSiswaBk(page, siswa);
-<<<<<<< HEAD
         // PERBAIKAN (DEF-UI-011): getByText(...).first() menunjuk <option> di dropdown (selalu "hidden").
         // Periksa kartu profil yang TERLIHAT, bukan opsi dropdown.
         await expect(page.getByText(siswa.nama_lengkap, { exact: true }).filter({ visible: true }).first()).toBeVisible();
@@ -30,13 +29,6 @@ test.describe('Modul BK: Pemanggilan Orang Tua (BB-UI-028 s/d BB-UI-036, BB-UI-0
         if ((profil.data?.orang_tua ?? []).length > 0) {
             await expect(tersimpan.locator('option')).toHaveCount(profil.data.orang_tua.length + 1);
         }
-=======
-        // Cek kartu profil siswa, bukan <option> dropdown yang namanya sama (option selalu "hidden").
-        const kartuProfil = page.getByText(/catatan BK sebelumnya/i).locator('..');
-        await expect(kartuProfil).toContainText(siswa.nama_lengkap);
-        await expect(kartuProfil).toContainText(siswa.nama_kelas);
-        await expect(kartuProfil).toContainText(/NISN/);
->>>>>>> a7f34d5d07a2c50dfa2512e11ccdeab97f46bf77
     });
 
     test('BB-UI-030 (AC-01-03): Validasi isian wajib dan keterkaitan orang tua dengan siswa', async ({ page }) => {
@@ -81,7 +73,6 @@ test.describe('Modul BK: Pemanggilan Orang Tua (BB-UI-028 s/d BB-UI-036, BB-UI-0
         // 2) Nama field jadwal ulang yang benar adalah "tanggal_panggilan" (bukan "tanggal_jadwal_ulang").
         // 3) Data uji dibuat sendiri, tidak bergantung pada data yang kebetulan ada.
         await loginAs(page, 'bk.demo');
-<<<<<<< HEAD
         const headers = await getXsrfHeader(page);
         const siswa = await siswaAktif(page);
         const besok = new Date(Date.now() + 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
@@ -108,29 +99,6 @@ test.describe('Modul BK: Pemanggilan Orang Tua (BB-UI-028 s/d BB-UI-036, BB-UI-0
         const selesai = await put({ status: 'selesai', hasil_pertemuan: 'Orang tua hadir dan sepakat membina siswa (uji SQA).' });
         expect(selesai.status()).toBe(200);
         expect((await selesai.json()).data.status).toBe('selesai');
-=======
-        const listRes = await page.request.get('/bk/api/pemanggilan');
-        const rows = ((await listRes.json()).data ?? []) as { id: string; status: string }[];
-        const aktif = rows.find((r) => r.status === 'dijadwalkan');
-        if (aktif) {
-            const headers = await getXsrfHeader(page);
-            const resResched = await page.request.put(`/bk/api/pemanggilan/${aktif.id}`, {
-                headers,
-                data: { status: 'dijadwal_ulang', tanggal_jadwal_ulang: '' },
-            });
-            expect([400, 422]).toContain(resResched.status());
-        }
-
-        // "Selesai" hanya boleh dari status Hadir/Tidak Hadir (Dijadwalkan → Selesai ditolak 409 oleh state machine).
-        // Jadi validasi "hasil wajib" diuji pada record berstatus Hadir.
-        const hadir = rows.find((r) => r.status === 'hadir' || r.status === 'tidak_hadir');
-        test.skip(!hadir, 'Belum ada pemanggilan berstatus Hadir/Tidak Hadir untuk menguji hasil wajib');
-        const resDone = await page.request.put(`/bk/api/pemanggilan/${hadir!.id}`, {
-            headers: await getXsrfHeader(page),
-            data: { status: 'selesai', hasil_pertemuan: '' },
-        });
-        expect([400, 422]).toContain(resDone.status());
->>>>>>> a7f34d5d07a2c50dfa2512e11ccdeab97f46bf77
     });
 
     test('BB-UI-034 (AC-01-07): Record pemanggilan Selesai terkunci dari perubahan berikutnya', async ({ page }) => {
