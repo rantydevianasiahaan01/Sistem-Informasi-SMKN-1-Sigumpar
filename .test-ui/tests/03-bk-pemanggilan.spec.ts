@@ -18,7 +18,11 @@ test.describe('Modul BK: Pemanggilan Orang Tua (BB-UI-028 s/d BB-UI-036, BB-UI-0
         const siswa = await siswaAktif(page);
         await page.goto('/bk/pemanggilan');
         await pilihSiswaBk(page, siswa);
-        await expect(page.getByText(siswa.nama_lengkap).first()).toBeVisible();
+        // Cek kartu profil siswa, bukan <option> dropdown yang namanya sama (option selalu "hidden").
+        const kartuProfil = page.getByText(/catatan BK sebelumnya/i).locator('..');
+        await expect(kartuProfil).toContainText(siswa.nama_lengkap);
+        await expect(kartuProfil).toContainText(siswa.nama_kelas);
+        await expect(kartuProfil).toContainText(/NISN/);
     });
 
     test('BB-UI-030 (AC-01-03): Validasi isian wajib dan keterkaitan orang tua dengan siswa', async ({ page }) => {
@@ -68,13 +72,17 @@ test.describe('Modul BK: Pemanggilan Orang Tua (BB-UI-028 s/d BB-UI-036, BB-UI-0
                 data: { status: 'dijadwal_ulang', tanggal_jadwal_ulang: '' },
             });
             expect([400, 422]).toContain(resResched.status());
-
-            const resDone = await page.request.put(`/bk/api/pemanggilan/${aktif.id}`, {
-                headers,
-                data: { status: 'selesai', hasil_pertemuan: '' },
-            });
-            expect([400, 422]).toContain(resDone.status());
         }
+
+        // "Selesai" hanya boleh dari status Hadir/Tidak Hadir (Dijadwalkan → Selesai ditolak 409 oleh state machine).
+        // Jadi validasi "hasil wajib" diuji pada record berstatus Hadir.
+        const hadir = rows.find((r) => r.status === 'hadir' || r.status === 'tidak_hadir');
+        test.skip(!hadir, 'Belum ada pemanggilan berstatus Hadir/Tidak Hadir untuk menguji hasil wajib');
+        const resDone = await page.request.put(`/bk/api/pemanggilan/${hadir!.id}`, {
+            headers: await getXsrfHeader(page),
+            data: { status: 'selesai', hasil_pertemuan: '' },
+        });
+        expect([400, 422]).toContain(resDone.status());
     });
 
     test('BB-UI-034 (AC-01-07): Record pemanggilan Selesai terkunci dari perubahan berikutnya', async ({ page }) => {

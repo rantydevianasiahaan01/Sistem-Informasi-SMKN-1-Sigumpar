@@ -51,6 +51,8 @@ function buildOptions(skenario) {
                 thresholds: {
                     http_req_failed: ['rate<0.01'],
                     http_req_duration: ['p(95)<3000'],
+                    // Pastikan simpan benar-benar terjadi; check yang gagal ikut menggagalkan run.
+                    checks: ['rate>0.99'],
                 },
             };
         case 'bk':
@@ -91,13 +93,15 @@ function buildOptions(skenario) {
 export const options = buildOptions(SKENARIO);
 
 export default function () {
-    const username = __ENV.USERNAME || (
+    // Jangan pakai __ENV.USERNAME / __ENV.PASSWORD: di Windows, USERNAME adalah variabel sistem
+    // berisi nama akun Windows, dan k6 ikut membacanya sehingga login memakai user yang salah.
+    const username = __ENV.AKUN_USERNAME || (
         SKENARIO === 'bk' ? DEMO_ACCOUNTS.bk :
         SKENARIO === 'pkl' ? DEMO_ACCOUNTS.vokasi :
         SKENARIO === 'login' ? DEMO_ACCOUNTS.tu :
         DEMO_ACCOUNTS.guru
     );
-    const password = __ENV.PASSWORD || DEMO_PASSWORD;
+    const password = __ENV.AKUN_PASSWORD || DEMO_PASSWORD;
 
     if (SKENARIO === 'login') {
         group('TC-PERF-01: Login 20 VU', () => {
@@ -119,38 +123,54 @@ export default function () {
     if (SKENARIO === 'simpan') {
         group('TC-PERF-03: Simpan Nilai / Bobot 10 VU', () => {
             loginWithCsrf(username, password);
-            const pageRes = getPage('/input-nilai', 'tc_perf_03_open');
-            const xsrf = extractCookieValue(pageRes, 'XSRF-TOKEN');
-            const pengampuMatch = String(pageRes.body).match(/"selectedPengampuId":"([^"]+)"/);
-            const pengampuId = pengampuMatch ? pengampuMatch[1] : '';
+            getPage('/input-nilai', 'tc_perf_03_open');
 
-            if (pengampuId) {
-                const saveRes = http.post(
-                    `${BASE_URL}/input-nilai/bobot`,
-                    JSON.stringify({
-                        pengampu_id: pengampuId,
-                        semester: 'ganjil',
-                        bobot_harian: 10,
-                        bobot_tugas: 15,
-                        bobot_kuis: 15,
-                        bobot_uts: 20,
-                        bobot_uas: 20,
-                        bobot_praktik: 10,
-                        bobot_perilaku: 10,
-                    }),
-                    {
-                        headers: {
-                            'Content-Type': 'application/json',
-                            Accept: 'text/html, application/xhtml+xml',
-                            'X-XSRF-TOKEN': xsrf,
-                        },
-                        tags: { endpoint: 'tc_perf_03_simpan' },
-                    },
-                );
-                check(saveRes, {
-                    'simpan berhasil (200/302)': (r) => r.status === 200 || r.status === 302,
-                });
+            // Halaman Input Nilai tidak membawa data pengampu di HTML; React mengambilnya
+            // dari API JSON. Ikuti alur yang sama dengan UI: ambil pengampu, lalu simpan bobot.
+            const daftarRes = http.get(`${BASE_URL}/guru/nilai/pengampu`, {
+                headers: { Accept: 'application/json' },
+                tags: { endpoint: 'tc_perf_03_pengampu' },
+            });
+            let pengampuId = '';
+            try {
+                const daftar = daftarRes.json('data');
+                pengampuId = Array.isArray(daftar) && daftar.length > 0 ? daftar[0].mapel_id : '';
+            } catch (e) {
+                pengampuId = '';
             }
+            // Gagal terang-terangan bila pengampu tidak ada, supaya simpan tidak dilewati diam-diam.
+            check(daftarRes, {
+                'pengampu guru ditemukan': () => pengampuId !== '',
+            });
+            if (!pengampuId) {
+                return;
+            }
+
+            const xsrf = extractCookieValue(daftarRes, 'XSRF-TOKEN');
+            const saveRes = http.put(
+                `${BASE_URL}/guru/nilai/pengampu/${pengampuId}/bobot`,
+                JSON.stringify({
+                    semester: 'ganjil',
+                    bobot_harian: 10,
+                    bobot_tugas: 15,
+                    bobot_kuis: 15,
+                    bobot_uts: 20,
+                    bobot_uas: 20,
+                    bobot_praktik: 10,
+                    bobot_perilaku: 10,
+                }),
+                {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-XSRF-TOKEN': xsrf,
+                    },
+                    tags: { endpoint: 'tc_perf_03_simpan' },
+                },
+            );
+            check(saveRes, {
+                'simpan bobot berhasil (200)': (r) => r.status === 200,
+            });
         });
         sleep(1);
         return;

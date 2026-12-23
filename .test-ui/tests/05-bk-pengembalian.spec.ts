@@ -21,7 +21,9 @@ test.describe('Modul BK: Pengembalian Siswa (BB-UI-044 s/d BB-UI-053)', () => {
         await expect(page.getByLabel(/^Sampai/i)).toBeVisible();
 
         await page.getByLabel(/Jenis Pengembalian/i).selectOption('permanen');
-        await expect(page.getByLabel(/^Sampai/i)).toBeHidden();
+        // Untuk Permanen, field "Sampai" dinonaktifkan dan dikosongkan (tidak wajib), sama seperti sistem lama.
+        await expect(page.getByLabel(/^Sampai/i)).toBeDisabled();
+        await expect(page.getByLabel(/^Sampai/i)).toHaveValue('');
     });
 
     test('BB-UI-046 (AC-03-03): Pengajuan baru berstatus Diajukan dan menunggu keputusan', async ({ page }) => {
