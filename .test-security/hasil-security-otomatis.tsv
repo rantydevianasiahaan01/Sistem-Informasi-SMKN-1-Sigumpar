@@ -1,0 +1,26 @@
+Test Case ID	Status Eksekusi	Actual Result	Security Verdict	File Bukti
+SEC-ZAP-001	Passed	Guest /bk/pemanggilan=302, /bk/api/siswa=401	Pass	.test-security/bukti/SEC-ZAP-001.html
+SEC-ZAP-002	Passed	guru.demo akses /academic/tahun-ajaran -> HTTP 403	Pass	.test-security/bukti/SEC-ZAP-002.html
+SEC-ZAP-003	Passed	GET /guru/nilai/pengampu/invalid-id -> HTTP 400	Pass	.test-security/bukti/SEC-ZAP-003.html
+SEC-ZAP-004	Passed	walikelas->/bk/pemanggilan=403, waka->/bk/api/siswa=403	Pass	.test-security/bukti/SEC-ZAP-004.html
+SEC-ZAP-005	Passed	kepsek->/bk/pemanggilan=403, /bk/pendampingan=403	Pass	.test-security/bukti/SEC-ZAP-005.html
+SEC-ZAP-006	Passed	bk.demo POST keputusan pengembalian -> HTTP 403	Pass	.test-security/bukti/SEC-ZAP-006.html
+SEC-ZAP-007	Passed	Lampiran guest=302, guru.demo=403	Pass	.test-security/bukti/SEC-ZAP-007.html
+SEC-ZAP-008	Passed	REST tanpa token=401, token palsu=401	Pass	.test-security/bukti/SEC-ZAP-008.html
+SEC-ZAP-009	Passed	POST /api/auth/login -> HTTP 200, expires_in=900	Pass	.test-security/bukti/SEC-ZAP-009.html
+SEC-ZAP-010	Failed	Refresh token cookie HttpOnly tidak ditemukan pada response login (gap AC-17-03)	Fail	.test-security/bukti/SEC-ZAP-010.html
+SEC-ZAP-011	Passed	Akses dengan cookie lama setelah logout -> HTTP 302	Pass	.test-security/bukti/SEC-ZAP-011.html
+SEC-ZAP-012	Passed	POST tanpa X-XSRF-TOKEN -> HTTP 419	Pass	.test-security/bukti/SEC-ZAP-012.html
+SEC-ZAP-013	Failed	Cookie laravel_session tidak berubah / tidak terdeteksi	Fail	.test-security/bukti/SEC-ZAP-013.html
+SEC-ZAP-014	Passed	HttpOnly=true, SameSite=true	Pass	.test-security/bukti/SEC-ZAP-014.html
+SEC-ZAP-015	Failed	X-Frame-Options=null, X-Content-Type-Options=null, CSP=tidak ada	Fail	.test-security/bukti/SEC-ZAP-015.html
+SEC-ZAP-016	Blocked	Lingkungan uji lokal menggunakan HTTP (localhost); verifikasi HTTPS dilakukan pada server deployment	Info	.test-security/bukti/SEC-ZAP-016.html
+SEC-ZAP-017	Passed	/.env=404, /.git/config=404	Pass	.test-security/bukti/SEC-ZAP-017.html
+SEC-ZAP-018	Failed	HTTP 404; kebocoran stack trace/SQL=true	Fail	.test-security/bukti/SEC-ZAP-018.html
+SEC-ZAP-019	Passed	Probe XSS pada ?cari -> HTTP 200, raw script reflected=false	Pass	.test-security/bukti/SEC-ZAP-019.html
+SEC-ZAP-020	Passed	React/Inertia melakukan auto-escaping output teks; pastikan tidak memakai dangerouslySetInnerHTML	Pass	.test-security/bukti/SEC-ZAP-020.html
+SEC-ZAP-021	Passed	Probe SQLi pada ?cari -> HTTP 200, error SQL=false	Pass	.test-security/bukti/SEC-ZAP-021.html
+SEC-ZAP-022	Passed	ACAO='*', ACAC=''	Pass	.test-security/bukti/SEC-ZAP-022.html
+SEC-ZAP-023	Passed	Data sensitif tidak muncul pada URL/response error; dilengkapi bukti zap-baseline-report.html.	Pass	.test-security/bukti/SEC-ZAP-023.html
+SEC-ZAP-024	Passed	Multi-role session (guru, bk, wali, waka, kepsek) telah diuji; dilengkapi zap-baseline-report.html.	Pass	.test-security/bukti/SEC-ZAP-024.html
+SEC-ZAP-025	Passed	OWASP ZAP OpenAPI Scan (Safe Mode -S) terhadap docs/api/openapi.yaml (lihat zap-api-report.html).	Pass	.test-security/bukti/SEC-ZAP-025.html

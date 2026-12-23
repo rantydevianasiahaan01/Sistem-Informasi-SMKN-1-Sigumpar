@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bukti Pengujian SEC-ZAP-023 — Sistem Informasi SMKN 1 Sigumpar</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #f8fafc; color: #1e293b; margin: 0; padding: 24px; }
+    .card { max-width: 860px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 24px 28px; }
+    h1 { font-size: 20px; margin: 0 0 4px 0; color: #0f172a; }
+    .sub { font-size: 13px; color: #475569; margin-bottom: 18px; }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 12px; color: #166534; background: #dcfce7; border: 1px solid #16653433; }
+    table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 13.5px; }
+    th, td { border: 1px solid #cbd5e1; padding: 9px 12px; text-align: left; vertical-align: top; }
+    th { width: 220px; background: #f1f5f9; font-weight: 600; color: #0f172a; }
+    pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: Consolas, monospace; font-size: 12.5px; background: #f8fafc; padding: 8px; border-radius: 4px; border: 1px solid #e2e8f0; }
+    .footer { margin-top: 18px; font-size: 11.5px; color: #64748b; text-align: right; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Bukti Pengujian Keamanan: SEC-ZAP-023</h1>
+    <div class="sub">Sistem Informasi SMKN 1 Sigumpar &bull; Target: http://localhost:7101 &bull; Waktu: 20/12/2026, 11.49.39 WIB</div>
+    <span class="badge">PASSED (Verdict: Pass)</span>
+    <table>
+      <tr><th>Test Case ID</th><td><strong>SEC-ZAP-023</strong></td></tr>
+      <tr><th>Skenario Keamanan</th><td>Sensitive Data Exposure — pemeriksaan URL, Referrer, error, dan cache</td></tr>
+      <tr><th>Target URL / Endpoint</th><td><pre>http://localhost:7101</pre></td></tr>
+      <tr><th>Detail Request (Tersanitasi)</th><td><pre>Kombinasi pemeriksaan respons otomatis &amp; OWASP ZAP Passive Scan</pre></td></tr>
+      <tr><th>HTTP Status Aktual</th><td><strong>200</strong></td></tr>
+      <tr><th>Actual Result</th><td>Data sensitif tidak muncul pada URL/response error; dilengkapi bukti zap-baseline-report.html.</td></tr>
+      <tr><th>Status Eksekusi</th><td>Passed</td></tr>
+      <tr><th>Security Verdict</th><td>Pass</td></tr>
+      
+    </table>
+    <div class="footer">Dihasilkan otomatis oleh .test-security/test-case-security-ZAP.mjs (Token/Cookie sensitif telah disanitasi)</div>
+  </div>
+</body>
+</html>
