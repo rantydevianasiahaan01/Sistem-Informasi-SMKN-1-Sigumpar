@@ -40,7 +40,32 @@ test.describe('Modul BK: Pendampingan & Pembinaan Ortu (BB-UI-037 s/d BB-UI-043)
     });
 
     test('BB-UI-041 (AC-02-05): Status awal Masih Berjalan dan penyelesaian mewajibkan hasil', async ({ page }) => {
+        // PERBAIKAN (DEF-UI-014): nama field hasil di API adalah "hasil", bukan "hasil_pendampingan".
+        // Field yang salah diabaikan server, lalu server memakai nilai "hasil" yang SUDAH tersimpan di record lama.
+        // Karena record yang dipilih skrip lama sudah punya hasil, perubahan ke Selesai memang sah (HTTP 200).
+        // Skrip sekarang membuat catatan baru (pasti tanpa hasil) supaya pengujiannya pasti.
         await loginAs(page, 'bk.demo');
+<<<<<<< HEAD
+        const headers = await getXsrfHeader(page);
+        const siswa = await siswaAktif(page);
+        const hariIni = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
+        const buat = await page.request.post('/bk/api/pendampingan', {
+            headers,
+            data: { siswa_id: siswa.siswa_id, jenis: 'pendampingan', tanggal: hariIni, topik: `Uji BB-UI-041 ${Date.now()}` },
+        });
+        expect(buat.status()).toBe(201);
+        const catatan = (await buat.json()).data;
+        expect(catatan.status).toBe('masih_berjalan'); // status awal
+
+        const put = (data: Record<string, unknown>) => page.request.put(`/bk/api/pendampingan/${catatan.id}`, { headers, data });
+        const tanpaHasil = await put({ status: 'selesai', hasil: '' });
+        expect(tanpaHasil.status()).toBe(400);
+        expect((await tanpaHasil.json()).message).toBe('hasil wajib diisi sebelum pendampingan ditandai selesai');
+
+        const denganHasil = await put({ status: 'selesai', hasil: 'Orang tua berkomitmen mendampingi belajar di rumah (uji SQA).' });
+        expect(denganHasil.status()).toBe(200);
+        expect((await denganHasil.json()).data.status).toBe('selesai');
+=======
         const listRes = await page.request.get('/bk/api/pendampingan');
         expect(listRes.ok()).toBeTruthy();
         const rows = ((await listRes.json()).data ?? []) as { id: string; status: string }[];
@@ -54,6 +79,7 @@ test.describe('Modul BK: Pendampingan & Pembinaan Ortu (BB-UI-037 s/d BB-UI-043)
             });
             expect([400, 422]).toContain(res.status());
         }
+>>>>>>> a7f34d5d07a2c50dfa2512e11ccdeab97f46bf77
     });
 
     test('BB-UI-042 (AC-02-06): Pendampingan Selesai tidak dapat diubah kembali', async ({ page }) => {

@@ -20,8 +20,15 @@ test.describe('Modul BK: Pengembalian Siswa (BB-UI-044 s/d BB-UI-053)', () => {
         await expect(page.getByLabel(/^Mulai/i)).toBeVisible();
         await expect(page.getByLabel(/^Sampai/i)).toBeVisible();
 
+        await expect(page.getByLabel(/^Sampai/i)).toBeEnabled();
+
+        // PERBAIKAN (DEF-UI-016): rancangan aplikasi tidak MENYEMBUNYIKAN kolom "Sampai" untuk Permanen,
+        // melainkan menonaktifkan dan mengosongkannya (tidak wajib diisi). Ini sudah memenuhi AC-03-02.
         await page.getByLabel(/Jenis Pengembalian/i).selectOption('permanen');
+<<<<<<< HEAD
+=======
         // Untuk Permanen, field "Sampai" dinonaktifkan dan dikosongkan (tidak wajib), sama seperti sistem lama.
+>>>>>>> a7f34d5d07a2c50dfa2512e11ccdeab97f46bf77
         await expect(page.getByLabel(/^Sampai/i)).toBeDisabled();
         await expect(page.getByLabel(/^Sampai/i)).toHaveValue('');
     });
@@ -45,13 +52,15 @@ test.describe('Modul BK: Pengembalian Siswa (BB-UI-044 s/d BB-UI-053)', () => {
                 data: {
                     siswa_id: aktif.siswa_id,
                     tanggal_pengajuan: '2026-12-15',
-                    jenis_pengembalian: 'sementara',
+                    // PERBAIKAN (lulus palsu): nama field yang benar "jenis" dan "alasan". Dengan nama lama,
+                    // request ditolak 400 karena field kosong, bukan karena ada pengajuan aktif.
+                    jenis: 'sementara',
                     tanggal_mulai: '2026-12-16',
                     tanggal_sampai: '2026-12-20',
-                    alasan_pengembalian: 'Uji duplikat pengajuan aktif',
+                    alasan: 'Uji duplikat pengajuan aktif',
                 },
             });
-            expect([400, 409, 422]).toContain(dupRes.status());
+            expect(dupRes.status()).toBe(409);
         }
     });
 

@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 
+<<<<<<< HEAD
+import { bukaGrupSidebar, loginAs, pilihSiswaBk, siswaAktif } from './helpers/auth';
+=======
 import { bukaGrupMenu, loginAs, pilihSiswaBk, siswaAktif } from './helpers/auth';
+>>>>>>> a7f34d5d07a2c50dfa2512e11ccdeab97f46bf77
 
 test.describe('Modul BK Umum & Orang Tua (BB-UI-020 s/d BB-UI-027, BB-UI-083 s/d BB-UI-086)', () => {
     test('BB-UI-020 (AC-BK-01): Tidak ada tombol/aksi hapus pada data BK dan arsip surat', async ({ page }) => {
@@ -61,8 +65,10 @@ test.describe('Modul BK Umum & Orang Tua (BB-UI-020 s/d BB-UI-027, BB-UI-083 s/d
 
     test('BB-UI-025 (AC-BK-06): Wali Kelas dan Waka tidak dapat membuka menu atau data BK', async ({ page }) => {
         for (const user of ['walikelas.demo', 'waka.demo']) {
-            await loginAs(page, user);
-            await expect(page.locator('#smk-sidebar')).not.toContainText('Pemanggilan Orang Tua');
+            await loginAs(page, user); // DEF-UI-008: loginAs kini menghapus sesi akun sebelumnya
+            // Buka semua grup dulu supaya pemeriksaan negatif tidak lulus palsu (menu BK tersembunyi di grup tertutup).
+            const teksSidebar = await bukaGrupSidebar(page);
+            expect(teksSidebar).not.toMatch(/Pemanggilan Orang Tua|Pendampingan|Pengembalian Siswa|Manajemen BK/i);
             for (const path of ['/bk/pemanggilan', '/bk/pendampingan', '/bk/pengembalian']) {
                 const res = await page.goto(path);
                 expect(res?.status()).toBe(403);
@@ -72,11 +78,20 @@ test.describe('Modul BK Umum & Orang Tua (BB-UI-020 s/d BB-UI-027, BB-UI-083 s/d
 
     test('BB-UI-026 (AC-BK-07): Menu dan halaman riwayat BK hanya tampil untuk Guru BK', async ({ page }) => {
         await loginAs(page, 'bk.demo');
+<<<<<<< HEAD
+        // PERBAIKAN (DEF-UI-009): grup "Manajemen BK" tertutup secara default; submenu baru dirender setelah dibuka.
+        await bukaGrupSidebar(page, /BK/);
+        await expect(page.locator('#smk-sidebar')).toContainText(/Pemanggilan/i);
+        await expect(page.locator('#smk-sidebar')).toContainText(/Pendampingan/i);
+        await expect(page.locator('#smk-sidebar')).toContainText(/Pengembalian/i);
+=======
         // Grup menu BK tertutup secara bawaan; buka dulu sebelum memeriksa submenu.
         await bukaGrupMenu(page, 'BK', /Pemanggilan|Pendampingan|Pengembalian/i);
+>>>>>>> a7f34d5d07a2c50dfa2512e11ccdeab97f46bf77
 
         await loginAs(page, 'guru.demo');
-        await expect(page.locator('#smk-sidebar')).not.toContainText('Pemanggilan Orang Tua');
+        const teksGuru = await bukaGrupSidebar(page);
+        expect(teksGuru).not.toMatch(/Pemanggilan Orang Tua|Manajemen BK/i);
         const res = await page.goto('/bk/pemanggilan/riwayat');
         expect(res?.status()).toBe(403);
     });

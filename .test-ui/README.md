@@ -35,4 +35,4 @@ npx playwright test -g "BB-UI-036"
 - `PLAYWRIGHT_BASE_URL` (default: `http://localhost:7101`)
 - `PLAYWRIGHT_DEMO_PASSWORD` (default: `Sigumpar#2026`)
 - `PLAYWRIGHT_GURU_B` — username Guru Mapel kedua untuk verifikasi isolasi data antar-guru (`BB-UI-001`, `BB-UI-018`)
-- `PLAYWRIGHT_NEW_USER` — username akun baru buatan TU untuk verifikasi paksa ganti password login pertama (`BB-UI-088`)
+- `PLAYWRIGHT_NEW_USER` dan `PLAYWRIGHT_NEW_PASSWORD`: username dan password awal akun baru buatan TU yang belum pernah login, untuk verifikasi paksa ganti password pada login pertama (`BB-UI-088`). Variabel ini terpisah dari `PLAYWRIGHT_DEMO_PASSWORD`, jadi akun demo lain tidak terganggu.

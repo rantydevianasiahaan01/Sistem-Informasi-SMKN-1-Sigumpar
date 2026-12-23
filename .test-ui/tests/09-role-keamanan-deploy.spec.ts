@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { DEMO_PASSWORD, loginAs } from './helpers/auth';
+import { bukaGrupSidebar, DEMO_PASSWORD, loginAs } from './helpers/auth';
 
 test.describe('Modul Role Guru BK & Akun, Keamanan Data, Deployment (BB-UI-087 s/d BB-UI-092)', () => {
     test('BB-UI-087 (AC-16-01): Tata Usaha membuat akun guru dengan satu atau beberapa role termasuk BK', async ({ page }) => {
@@ -16,18 +16,28 @@ test.describe('Modul Role Guru BK & Akun, Keamanan Data, Deployment (BB-UI-087 s
     });
 
     test('BB-UI-088 (AC-16-02): Akun baru dipaksa mengganti password pada login pertama', async ({ page }) => {
+        // Variabel sendiri (PLAYWRIGHT_NEW_PASSWORD) supaya password akun demo lain tidak terganggu.
         const newUser = process.env.PLAYWRIGHT_NEW_USER;
-        test.skip(!newUser, 'Set env PLAYWRIGHT_NEW_USER untuk menguji paksa ganti password login pertama');
+        const newPassword = process.env.PLAYWRIGHT_NEW_PASSWORD;
+        test.skip(
+            !newUser || !newPassword,
+            'Prasyarat belum terpenuhi: isi PLAYWRIGHT_NEW_USER dan PLAYWRIGHT_NEW_PASSWORD (akun baru buatan TU yang belum pernah login)',
+        );
         await page.goto('/login');
         await page.getByLabel('Username').fill(newUser!);
-        await page.getByLabel('Password', { exact: true }).fill(DEMO_PASSWORD);
+        await page.getByLabel('Password', { exact: true }).fill(newPassword!);
         await page.getByRole('button', { name: 'Masuk' }).click();
         await expect(page).toHaveURL(/\/ganti-password/);
     });
 
     test('BB-UI-089 (AC-16-03): Sidebar hanya menampilkan menu role dan URL lintas role diblokir', async ({ page }) => {
         await loginAs(page, 'guru.demo');
-        await expect(page.locator('#smk-sidebar')).not.toContainText('Pemanggilan Orang Tua');
+        // PERBAIKAN (lulus palsu): pastikan sidebar benar-benar termuat (menu Input Nilai tampil),
+        // lalu periksa TOMBOL GRUP "BK" tidak ada sama sekali. Cara lama (cek teks submenu) selalu lulus
+        // karena submenu tidak dirender selama grupnya tertutup.
+        await bukaGrupSidebar(page, /Guru Mapel/);
+        await expect(page.locator('#smk-sidebar').getByRole('link', { name: /Input Nilai/i }).first()).toBeVisible();
+        await expect(page.locator('#smk-sidebar .smk-nav-group > button').filter({ hasText: /BK/ })).toHaveCount(0);
         for (const path of ['/academic/tahun-ajaran', '/bk/pemanggilan', '/kepsek/persetujuan-pengembalian', '/vokasi/perpindahan-pkl']) {
             const res = await page.goto(path);
             expect(res?.status()).toBe(403);

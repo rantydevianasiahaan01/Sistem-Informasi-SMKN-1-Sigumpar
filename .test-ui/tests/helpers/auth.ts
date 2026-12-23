@@ -8,10 +8,24 @@ export interface SiswaBk {
     nama_kelas: string;
 }
 
+/** Semester berjalan, sama dengan aturan aplikasi (Juli–Desember = ganjil). */
+export const SEMESTER = new Date().getMonth() >= 6 ? 'ganjil' : 'genap';
+
+/**
+ * Login sebagai akun tertentu.
+ * PERBAIKAN (DEF-UI-006/007/008/010/013/015/018): cookie sesi lama dihapus dulu.
+ * Tanpa ini, akun sebelumnya masih login sehingga /login langsung dialihkan ke "/"
+ * dan kolom Username tidak pernah muncul (timeout). Menghapus cookie juga membuang
+ * "url.intended" dari request guest sebelumnya, sehingga setelah login aplikasi
+ * benar-benar diarahkan ke "/" (DEF-UI-007).
+ */
 export async function loginAs(page: Page, username: string, password = DEMO_PASSWORD): Promise<void> {
+<<<<<<< HEAD
+=======
     // Mulai dari sesi bersih: pengguna yang masih login dialihkan dari /login ke dashboard
     // (field Username tidak pernah muncul), dan URL "intended" dari request sebelumnya
     // membuat redirect setelah login tidak ke "/".
+>>>>>>> a7f34d5d07a2c50dfa2512e11ccdeab97f46bf77
     await page.context().clearCookies();
     await page.goto('/login');
     await page.getByLabel('Username').fill(username);
@@ -26,6 +40,32 @@ export async function logout(page: Page): Promise<void> {
     await page.waitForURL((url) => url.pathname === '/login');
 }
 
+<<<<<<< HEAD
+/**
+ * Membuka grup sidebar (mis. "Manajemen BK", "Kepala Sekolah") lalu mengembalikan isi teks sidebar.
+ * PERBAIKAN (DEF-UI-009/017): submenu hanya dirender saat grupnya terbuka, jadi grup harus dibuka
+ * dulu sebelum memeriksa teks menu. Tanpa argumen, SEMUA grup dibuka; ini penting untuk
+ * pemeriksaan negatif (not.toContainText) supaya tidak lulus palsu karena menu tersembunyi di grup tertutup.
+ */
+export async function bukaGrupSidebar(page: Page, judulGrup?: RegExp | string): Promise<string> {
+    const sidebar = page.locator('#smk-sidebar');
+    await expect(sidebar).toBeVisible();
+    for (let putaran = 0; putaran < 3; putaran++) {
+        const tombol = sidebar.locator('.smk-nav-group button').filter({ hasText: judulGrup ?? /.+/ });
+        const n = await tombol.count();
+        let dibuka = 0;
+        for (let i = 0; i < n; i++) {
+            const t = tombol.nth(i);
+            // Grup utama: smk-nav-parent--open, sub-grup: smk-nav-subparent--open
+            if (!((await t.getAttribute('class')) ?? '').includes('--open')) {
+                await t.click();
+                dibuka++;
+            }
+        }
+        if (dibuka === 0) break; // sub-grup (mis. Vokasi > PKL) ikut terbuka di putaran berikutnya
+    }
+    return sidebar.innerText();
+=======
 /** Buka grup menu sidebar (mis. 'BK', 'Kepala Sekolah'); submenu tidak dirender saat grup tertutup. */
 export async function bukaGrupMenu(page: Page, judul: string, submenu: RegExp): Promise<void> {
     const sidebar = page.locator('#smk-sidebar');
@@ -33,6 +73,7 @@ export async function bukaGrupMenu(page: Page, judul: string, submenu: RegExp): 
         await sidebar.getByRole('button', { name: judul, exact: true }).click();
     }
     await expect(sidebar.getByText(submenu).first()).toBeVisible();
+>>>>>>> a7f34d5d07a2c50dfa2512e11ccdeab97f46bf77
 }
 
 export async function getXsrfHeader(page: Page): Promise<Record<string, string>> {
